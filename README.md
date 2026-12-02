@@ -39,10 +39,13 @@ dsh plugin --profile <profile> add github:leaarningandthinking/dsh-masters
 ### 从 npm 装
 
 ```bash
-dsh plugin --profile <profile> add dsh-masters
+dsh plugin --profile <profile> add dsh-masters@0.1.0
 ```
 
 包名 `dsh-masters`，已含 `dist` 与 `masters/` 语料，装完即用。
+
+> 首次发布后 registry 里会留一个 `0.0.0-stage` 占位版本（npm 给新包建的容器，内容是空的），
+> 所以**建议带上版本号**：不带版本的 `add dsh-masters` 一旦命中本地旧缓存，可能装到那个空占位。
 
 > ⚠️ 从 npm / GitHub 装走到的是**同一条 pnpm 路径**，所以下面那段 pnpm 12 的问题
 > 同样适用。区别是：本插件换 pnpm 的逻辑要等它自己跑起来才生效，装它自己这一次
