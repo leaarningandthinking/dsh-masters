@@ -84,7 +84,7 @@ check('openMaster 已导出', typeof openMaster === 'function')
 
 let failure
 try {
-  failure = openMaster(ctx, 'ludinggong')
+  failure = await openMaster(ctx, 'ludinggong')
 } catch (error) {
   failure = `抛错：${error.message}`
 }
@@ -101,8 +101,34 @@ const bare = new Proxy({}, {
     throw new Error(`cannot get property "${String(prop)}" without inject`)
   },
 })
-const message = openMaster(bare, 'buffett')
+const message = await openMaster(bare, 'buffett')
 check('给出可读提示而不是抛错', typeof message === 'string' && message.includes('uiWorkspace'), message)
+
+/* ── 原型装法：只注册一个 master，身份走预约簿 ── */
+console.log('\n原型装法（一个 preset 覆盖所有大师）')
+function makeProtoCtx() {
+  const calls = []
+  const picks = []
+  const api = { startSession: (...args) => { calls.push(args); return Promise.resolve() } }
+  const remote = {
+    agentPresets: { list: () => Promise.resolve({ presets: [{ id: 'master' }, { id: 'master-buffett' }] }) },
+    mastersRoster: { pick: id => { picks.push(id); return Promise.resolve({ ok: true }) } },
+  }
+  const ctx = new Proxy({}, {
+    get(_target, prop) {
+      if (prop === 'get') return name => (name === 'uiWorkspace' ? api : name === 'remote' ? remote : undefined)
+      if (prop === 'then') return undefined
+      throw new Error(`cannot get property "${String(prop)}" without inject`)
+    },
+  })
+  return { ctx, calls, picks }
+}
+
+const proto = makeProtoCtx()
+const protoFailure = await openMaster(proto.ctx, 'buffett')
+check('原型下不抛错', protoFailure === null, protoFailure)
+check('原型下进的是同一个 master preset', proto.calls[0]?.[1]?.agentPreset === 'master', JSON.stringify(proto.calls[0]?.[1]))
+check('原型下先预约了身份', proto.picks[0] === 'buffett', JSON.stringify(proto.picks))
 
 /* ── 生成物里的 preset id 必须和客户端拼的一致 ── */
 console.log('\n与生成物对齐')

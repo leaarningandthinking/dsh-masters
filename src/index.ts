@@ -12,14 +12,23 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRoster } from './roster.js'
 
 export const name = 'masters'
 
 /** 不依赖任何宿主服务：它在宿主里唯一的作用就是"被加载过"这一次。 */
 export const inject: string[] = []
 
-export async function apply(ctx: { logger?: { info?: (msg: string) => void } }): Promise<void> {
+export async function apply(ctx: any): Promise<void> {
   const tag = '[masters]'
+
+  // 身份预约簿：客户端点卡片时写，preset 里的人设插件首轮读。
+  // 注册在全局，是因为 preset 是隔离作用域、写在里面的服务客户端够不着；
+  // 而一个空服务对普通会话没有任何影响（不注册工具、不加提示段）。
+  if (ctx.get?.('mastersRoster') === undefined) {
+    createRoster(ctx)
+  }
+
   let line: string
   try {
     // 必须走 fileURLToPath：路径里有中文时 URL.pathname 会留下 %E7%BC%96… 这种编码，

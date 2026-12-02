@@ -8,6 +8,7 @@
   "exports": {
     ".": "./dist/index.js",
     "./corpus": "./dist/corpus.js",
+    "./persona": "./dist/persona.js",
     "./client": "./dist/client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",

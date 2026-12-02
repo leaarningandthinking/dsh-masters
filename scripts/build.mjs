@@ -41,6 +41,21 @@ await build({
   logLevel: 'info',
 })
 
+// 原型产物：一个 preset 覆盖所有大师，人设按会话算。见 docs 第 18 节。
+await build({
+  entryPoints: ['src/persona.ts'],
+  outfile: 'dist/persona.js',
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node20',
+  minify: false,
+  legalComments: 'none',
+  external: ['@deepseek-ai/*'],
+  banner: { js: BANNER },
+  logLevel: 'info',
+})
+
 const TMP = 'node_modules/.client-body.cjs'
 
 await build({

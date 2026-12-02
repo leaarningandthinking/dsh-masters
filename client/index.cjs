@@ -207,27 +207,76 @@ function ComposerLine(props) {
 
 /* ── 卡片墙 ─────────────────────────────────────────────────────────────── */
 
+/**
+ * 决定这次该进哪个 preset。
+ *
+ * 正式安装是一位大师一个 preset（master-buffett 这种）；原型装法只注册一个
+ * master，身份靠 hosts 侧的预约簿传。探测方式很土但够稳：问一次 preset 名册，
+ * 里面有 `master` 就走原型，没有就走原来的。探测失败按原来的走，宁可少一个
+ * 功能，也不能让点卡片这件事整个失效。
+ */
+function resolvePreset(ctx, id) {
+  return new Promise(function (resolve) {
+    var remote = typeof ctx.get === 'function' ? ctx.get('remote') : null
+    if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== 'function') {
+      resolve({ preset: PRESET_PREFIX + id, proto: false })
+      return
+    }
+    Promise.resolve(remote.agentPresets.list()).then(function (roster) {
+      var presets = (roster && roster.presets) || []
+      var hasMaster = presets.some(function (item) { return item && item.id === 'master' })
+      resolve({ preset: hasMaster ? 'master' : PRESET_PREFIX + id, proto: hasMaster })
+    }, function () {
+      resolve({ preset: PRESET_PREFIX + id, proto: false })
+    })
+  })
+}
+
 function openMaster(ctx, id) {
-  try {
-    // 不能直接读 ctx.uiWorkspace —— Cordis 的反射层会抛
-    // `cannot get property "uiWorkspace" without inject`；而把它写进 inject
-    // 又会让整包激活失败（服务在本插件的可见作用域之外）。
-    // ctx.get 是官方给的"绕过 inject 要求"的读取通道，取不到就返回 undefined。
-    var api = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null
-    if (!api || typeof api.startSession !== 'function') {
-      return '宿主没有暴露工作区接口（uiWorkspace），请在桌面客户端里打开这个面板'
-    }
-    // 会话创建后无法换 preset（宿主为日志可重放而设计），所以卡片永远是"新对话"
-    var pending = api.startSession(undefined, { agentPreset: PRESET_PREFIX + id })
-    if (pending && typeof pending.catch === 'function') {
-      pending.catch(function (error) {
-        console.warn('[masters] 开会话失败：', error && error.message ? error.message : error)
+  return new Promise(function (resolve) {
+    try {
+      // 不能直接读 ctx.uiWorkspace —— Cordis 的反射层会抛
+      // `cannot get property "uiWorkspace" without inject`；而把它写进 inject
+      // 又会让整包激活失败（服务在本插件的可见作用域之外）。
+      // ctx.get 是官方给的"绕过 inject 要求"的读取通道，取不到就返回 undefined。
+      var api = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null
+      if (!api || typeof api.startSession !== 'function') {
+        resolve('宿主没有暴露工作区接口（uiWorkspace），请在桌面客户端里打开这个面板')
+        return
+      }
+      resolvePreset(ctx, id).then(function (target) {
+        var remote = typeof ctx.get === 'function' ? ctx.get('remote') : null
+        // 原型：先把「这次是谁」写进预约簿，再开会话。两条都是同一条连接上的
+        // RPC，先后有序；persona 在首轮组装时才 claim，中间还隔着用户打字。
+        var reserved = null
+        if (target.proto && remote && remote.mastersRoster && typeof remote.mastersRoster.pick === 'function') {
+          try {
+            reserved = Promise.resolve(remote.mastersRoster.pick(id)).catch(function (error) {
+              console.warn('[masters] 预约身份失败：', error && error.message ? error.message : error)
+            })
+          } catch (error) {
+            console.warn('[masters] 预约身份抛错：', error && error.message ? error.message : error)
+          }
+        }
+        // 会话创建后无法换 preset（宿主为日志可重放而设计），所以卡片永远是"新对话"
+        var go = function () {
+          var pending = api.startSession(undefined, { agentPreset: target.preset })
+          if (pending && typeof pending.catch === 'function') {
+            pending.catch(function (error) {
+              console.warn('[masters] 开会话失败：', error && error.message ? error.message : error)
+            })
+          }
+          resolve(null)
+        }
+        if (reserved) reserved.then(go, go)
+        else go()
+      }, function (error) {
+        resolve((error && error.message) || String(error))
       })
+    } catch (error) {
+      resolve((error && error.message) || String(error))
     }
-    return null
-  } catch (error) {
-    return (error && error.message) || String(error)
-  }
+  })
 }
 
 function Card(props) {
@@ -267,8 +316,11 @@ function Gallery(props) {
   var setError = state[1]
 
   var onOpen = function (id) {
-    var failure = openMaster(ctx, id)
-    setError(failure)
+    // openMaster 现在是异步的（要先问一次 preset 名册，再决定走哪条路），
+    // 但对外契约没变：成功 resolve(null)，失败 resolve(错误文案)。
+    openMaster(ctx, id).then(setError, function (reason) {
+      setError((reason && reason.message) || String(reason))
+    })
   }
 
   var groups = useMemo(function () {
@@ -333,7 +385,15 @@ var name = PANEL_ID
    读属性会直接抛 `cannot get property "x" without inject`（不是 undefined）。
    uiWorkspace 用来开新会话 —— 宿主内置的 sidebar / chat / conversation
    也都是这么声明的，跟着它们走。 */
-var inject = ['slots', 'uiWorkspace']
+// remote.* 必须点名：Cordis 的反射层对没 inject 的服务直接抛
+// `cannot get property "remote.agentPresets" without inject`（抛在取值那一刻，
+// try/catch 拦不住）。官方 dsh-client-ui-agent-preset 也这么写。
+//
+// 注意只点名 remote.agentPresets，**不要**点 remote.mastersRoster：
+// 后者是我们原型里的 host 服务，宿主的 typert remote 只暴露由 generator 生成
+// spec 的服务（typert.host.js / typert.remote-client.js），手写 marker 不在其列，
+// 点它会让整包停在 pending（客户端直接 Failed to load plugins）。
+var inject = ['slots', 'uiWorkspace', 'remote', 'remote.agentPresets']
 
 function apply(ctx) {
   applyStyle()

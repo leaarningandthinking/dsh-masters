@@ -13,7 +13,7 @@ var __commonJS = (cb, mod) => function __require() {
 var require_manifest = __commonJS({
   "assets/manifest.json"(exports2, module2) {
     module2.exports = {
-      generatedAt: "2026-12-02T12:34:07.228Z",
+      generatedAt: "2026-12-02T13:02:32.321Z",
       masters: [
         {
           id: "buffett",
@@ -289,22 +289,62 @@ function ComposerLine(props) {
     h("div", { className: "ms-composer-line" })
   );
 }
-function openMaster(ctx, id) {
-  try {
-    var api = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
-    if (!api || typeof api.startSession !== "function") {
-      return "\u5BBF\u4E3B\u6CA1\u6709\u66B4\u9732\u5DE5\u4F5C\u533A\u63A5\u53E3\uFF08uiWorkspace\uFF09\uFF0C\u8BF7\u5728\u684C\u9762\u5BA2\u6237\u7AEF\u91CC\u6253\u5F00\u8FD9\u4E2A\u9762\u677F";
+function resolvePreset(ctx, id) {
+  return new Promise(function(resolve) {
+    var remote = typeof ctx.get === "function" ? ctx.get("remote") : null;
+    if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== "function") {
+      resolve({ preset: PRESET_PREFIX + id, proto: false });
+      return;
     }
-    var pending = api.startSession(void 0, { agentPreset: PRESET_PREFIX + id });
-    if (pending && typeof pending.catch === "function") {
-      pending.catch(function(error) {
-        console.warn("[masters] \u5F00\u4F1A\u8BDD\u5931\u8D25\uFF1A", error && error.message ? error.message : error);
+    Promise.resolve(remote.agentPresets.list()).then(function(roster) {
+      var presets = roster && roster.presets || [];
+      var hasMaster = presets.some(function(item) {
+        return item && item.id === "master";
       });
+      resolve({ preset: hasMaster ? "master" : PRESET_PREFIX + id, proto: hasMaster });
+    }, function() {
+      resolve({ preset: PRESET_PREFIX + id, proto: false });
+    });
+  });
+}
+function openMaster(ctx, id) {
+  return new Promise(function(resolve) {
+    try {
+      var api = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
+      if (!api || typeof api.startSession !== "function") {
+        resolve("\u5BBF\u4E3B\u6CA1\u6709\u66B4\u9732\u5DE5\u4F5C\u533A\u63A5\u53E3\uFF08uiWorkspace\uFF09\uFF0C\u8BF7\u5728\u684C\u9762\u5BA2\u6237\u7AEF\u91CC\u6253\u5F00\u8FD9\u4E2A\u9762\u677F");
+        return;
+      }
+      resolvePreset(ctx, id).then(function(target) {
+        var remote = typeof ctx.get === "function" ? ctx.get("remote") : null;
+        var reserved = null;
+        if (target.proto && remote && remote.mastersRoster && typeof remote.mastersRoster.pick === "function") {
+          try {
+            reserved = Promise.resolve(remote.mastersRoster.pick(id)).catch(function(error) {
+              console.warn("[masters] \u9884\u7EA6\u8EAB\u4EFD\u5931\u8D25\uFF1A", error && error.message ? error.message : error);
+            });
+          } catch (error) {
+            console.warn("[masters] \u9884\u7EA6\u8EAB\u4EFD\u629B\u9519\uFF1A", error && error.message ? error.message : error);
+          }
+        }
+        var go = function() {
+          var pending = api.startSession(void 0, { agentPreset: target.preset });
+          if (pending && typeof pending.catch === "function") {
+            pending.catch(function(error) {
+              console.warn("[masters] \u5F00\u4F1A\u8BDD\u5931\u8D25\uFF1A", error && error.message ? error.message : error);
+            });
+          }
+          resolve(null);
+        };
+        if (reserved) reserved.then(go, go);
+        else go();
+      }, function(error) {
+        resolve(error && error.message || String(error));
+      });
+    } catch (error) {
+      resolve(error && error.message || String(error));
     }
-    return null;
-  } catch (error) {
-    return error && error.message || String(error);
-  }
+  });
 }
 function Card(props) {
   var master = props.master;
@@ -349,8 +389,9 @@ function Gallery(props) {
   var error = state[0];
   var setError = state[1];
   var onOpen = function(id) {
-    var failure = openMaster(ctx, id);
-    setError(failure);
+    openMaster(ctx, id).then(setError, function(reason) {
+      setError(reason && reason.message || String(reason));
+    });
   };
   var groups = useMemo(function() {
     var order = [];
@@ -429,7 +470,7 @@ function Glyph(props) {
   );
 }
 var name = PANEL_ID;
-var inject = ["slots", "uiWorkspace"];
+var inject = ["slots", "uiWorkspace", "remote", "remote.agentPresets"];
 function apply(ctx) {
   applyStyle();
   ctx.slots.inject("main", function() {

@@ -235,6 +235,34 @@ ${presetRows.join('\n')}
 `
 await writeFile(join(ROOT, 'cordis.patch.yml'), patch)
 
+/* ── 原型：一个 preset 覆盖所有大师（只在 MASTERS_PROTO=1 时生成） ───────── */
+
+// 十几位大师就是十几行下拉。宿主没有「隐藏 preset」的开关，所以收敛成一个模式
+// 只能把身份挪到渲染期：人设由 dsh-masters/persona 按会话算。
+// 这条产物不改正式 patch，也不进 desktop——用 `dsh --patch assets/proto.yml` 叠加验证。
+if (process.env.MASTERS_PROTO === '1') {
+  const proto = ['- insert:']
+  proto.push(`    - id: preset-master`)
+  proto.push(`      name: '@deepseek-ai/dsh-agent-preset'`)
+  proto.push(`      config:`)
+  proto.push(`        id: master`)
+  proto.push(`        name: "大师（原型）"`)
+  proto.push(`        description: "一个 preset 覆盖所有大师，人设按会话算"`)
+  proto.push(`        order: 199`)
+  proto.push(`        plugins:`)
+  proto.push(`          - id: persona-dynamic`)
+  proto.push(`            name: 'dsh-masters/persona'`)
+  proto.push(`            config:`)
+  proto.push(`              masters:`)
+  for (const item of masters) {
+    proto.push(`                - id: ${item.id}`)
+    proto.push(`                  name: ${JSON.stringify(item.name)}`)
+    proto.push(`                  prefix: |`)
+    proto.push(indent(personaPrefix(item), '                    '))
+  }
+  await writeFile(join(ROOT, 'assets/proto.yml'), `${proto.join('\n')}\n`)
+}
+
 /* ── 汇总 ──────────────────────────────────────────────────────────────── */
 
 console.log(`✓ 生成 ${masters.length} 位大师：${masters.map(item => item.name).join('、')}`)

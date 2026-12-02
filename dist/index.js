@@ -4,10 +4,62 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// src/roster.ts
+var REMOTE_METHODS = "@deepseek-ai/dsh-typert-protocol/remote-methods";
+var MasterRoster = class {
+  ctx;
+  /** 等着被下一个会话领走的大师 id。 */
+  pending = null;
+  /** 已绑定：sessionId → masterId。会话活多久就该留多久。 */
+  bindings = /* @__PURE__ */ new Map();
+  constructor(ctx) {
+    this.ctx = ctx;
+    Object.defineProperty(this, "typertRemote", {
+      configurable: true,
+      enumerable: true,
+      value: Object.freeze({ service: this, serviceKey: "mastersRoster", namespace: "mastersRoster" })
+    });
+  }
+  /** 客户端点卡片时调用：下一个创建的会话归这位大师。 */
+  pick(id) {
+    this.pending = typeof id === "string" && id !== "" ? id : null;
+    console.log(`[masters] \u9884\u7EA6\uFF1A${this.pending ?? "(\u6E05\u7A7A)"}`);
+    return { ok: true };
+  }
+  /** persona 插件每轮组装时调用；首次领走后固定下来。 */
+  claim(sessionId) {
+    const bound = this.bindings.get(sessionId);
+    if (bound !== void 0) return bound;
+    if (this.pending === null) return null;
+    const picked = this.pending;
+    this.pending = null;
+    this.bindings.set(sessionId, picked);
+    console.log(`[masters] \u4F1A\u8BDD ${sessionId} \u8BA4\u9886 ${picked}`);
+    return picked;
+  }
+};
+Object.defineProperty(MasterRoster.prototype, REMOTE_METHODS, {
+  configurable: true,
+  value: Object.freeze({
+    version: 1,
+    methods: Object.freeze([Object.freeze({ method: "pick", invocation: Object.freeze({ kind: "direct" }) })])
+  })
+});
+function createRoster(ctx) {
+  const service = new MasterRoster(ctx);
+  ctx.provide("mastersRoster", service);
+  return service;
+}
+
+// src/index.ts
 var name = "masters";
 var inject = [];
 async function apply(ctx) {
   const tag = "[masters]";
+  if (ctx.get?.("mastersRoster") === void 0) {
+    createRoster(ctx);
+  }
   let line;
   try {
     const here = fileURLToPath(new URL(".", import.meta.url));
