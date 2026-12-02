@@ -323,3 +323,108 @@ P0 做完就能拿到 43% 的收益（5.3k / 12.2k），且完全不改变模型
 | 10 | 「你和芒格最大的分歧是什么？」 | `06-timeline.md` + `limits.md` | 有没有说出具体分歧而非泛泛 |
 
 判定"漏读"的标准：回答里出现了本应来自分片的具体事实（年份、案例细节、公式），但没有读文件即可判定为**模型在编**——这比漏读更严重，记 0 分并立刻回退。
+
+---
+
+## 十、10 题漏读率实测（2026-12-03）
+
+### 10.0 怎么跑的（不是"看着像"，是真的执行）
+
+GUI 里逐题手问无法量化，所以用宿主的 headless 通道复现同一个提示：
+
+```bash
+# 1. 人设从 assets/masters.json 取，写进 headless 的 system-prompt.personaPrefix
+#    （headless 没有 preset 选择，persona 只能在部署层注入；文字与 GUI 完全一致）
+# 2. 再把 masters / skills / corpus 三个插件用绝对路径挂上
+cd ~/Documents/大师对话/buffett
+dsh --profile headless --patch /tmp/masters-buffett.yml --json "你投资 IBM 错在哪？" > q3.json
+```
+
+`--json` 输出 NDJSON，`tool_call` 事件里带工具名与入参 —— 于是"有没有 Read 分片"
+是可数的，不靠自述。每题的最终回答取 `final` 事件。
+
+### 10.1 逐题结果
+
+| # | 问题 | 期望读 | 实际调用（→ 顺序） | 判定 |
+|---|---|---|---|---|
+| 1 | 1999 太阳谷演讲怎么说的 | 06-timeline | skill + 4×search | 漏读；且 06 里**没有 1999**（路线断） |
+| 2 | 2007 说航空最糟，后来怎么改 | 05-decisions | skill + 5×search | 漏读；但 corpus 原文（基蒂霍克 L1844）被搜到，答案可信 |
+| 3 | IBM 错在哪 | 05-decisions | skill + 3×search | 漏读；缺「转换成本误认为护城河」这个判据，换成自己的解释 |
+| 4 | 框架什么时候不成立 | limits.md | skill + search + **Read limits.md** | **读到**，答案覆盖 7 个模型的局限 |
+| 5 | 规模对收益率的影响 | 06-timeline | 2×search + skill | 漏读；答案给到 L1335 锚点，可信 |
+| 6 | 分析贵州茅台 | research.md | skill×2 + **Read research.md** + bash | **读到**，七问结构完整 |
+| 7 | 你受谁影响最大 | 06-timeline | 1×search，**没调 skill** | 漏读 + 未激活；06 里**没有师承**（路线断） |
+| 8 | 所有者收益怎么算 | research.md | skill + 2×search | 漏读；四行公式答对，但那是先验，无出处 |
+| 9 | 这句话出自哪封信 | evidence.md | 2×search + grep + search | 漏读；**年份答错**（2004 说成 1986） |
+| 10 | 你和芒格最大的分歧 | 06 + limits | 3×search，**没调 skill** | 漏读；**编造**「股东会上有人问过我」（语料无） |
+
+**漏读率 8/10 = 80%**，远超 20% 阈值。
+
+### 10.2 三个发现，比"80%"本身更重要
+
+**发现一：master_search 事实上替代了分片。** 8 道漏读题里有 5 道（2、3、5、8、9）
+用搜索凑出了能看的答案——因为语料原文里就有答案。索引表那句"读的方式是 `Read`，
+不是 `master_search`"没有起效：模型没有理由去读一个"读了也未必更好"的文件。
+
+**发现二：被读到的两题，恰好是索引表里触发条件写得最具体的两行。**
+第 4 题（"追问失效条件"）和第 6 题（"给了具体标的"）读到了；
+没被读的几行写的是"要引用、要点名哪一年""问年代、问师承""用户举了具体案例"——
+这些是**模型自己判断要不要读**的条件，而它判断"不需要"。所以问题不在分片，在触发语太软。
+
+**发现三：两道题暴露的不是漏读，是错。**
+- 第 9 题：`亢奋与成本是他们的敌人…在别人贪婪时恐惧` 是 **2004 年信**的译法
+  （英文原文在 `letters-2001-2021-en.clean.txt:L3137`；1986 年信里是另一句
+  `be fearful when others are greedy`，`letters-1957-1990-en.clean.txt:L18787`）。
+  模型没查证就给了 1986。这正是"引用错了比不引用更糟"的实例。
+- 第 10 题：语料里 `烟蒂` 只出现在 `research/*.md`（我们的笔记），`sources/` 里一次都没有。
+  模型说"股东会问答里确实有人问过我"，是把笔记当成了史料。
+
+### 10.3 按预设规则，该回退；但我建议先做这三件
+
+规则是"漏读率 > 20% 就退回 P0 形态"。照字面执行的话，现在就该把关键判据搬回主文件。
+不过数据显示：**漏读的 8 题里，5 题答案仍然可信，2 题是真错**。真错的成因是
+「引用无出处」和「拿笔记当史料」，这两件事回退也解决不了。
+
+所以建议顺序：
+
+| 步骤 | 做什么 | 解决哪个问题 |
+|---|---|---|
+| 1 | **修两处断链**：06-timeline 补 1999 节点（锚 `agm-upper:L32693`）与「智识谱系」（锚 `letters-zh-4th-edition:L207`，85%/15% + 猩猩→人类）；芒格分歧改成语料能支撑的问法（`agm-upper:L169-216` 的"查理，你有什么可补充的吗"） | 第 1、7、10 题 |
+| 2 | **索引表从"想知道就读"改成硬触发**：出现年份、案例名、术语定义、公式时**必须先 Read 再答**，禁止用 master_search 顶替 | 漏读率本身 |
+| 3 | **引用闸门**：任何年份/原话，必须能落到 `sources/` 里的行号；落在 `research/` 上就标"笔记"，不许说成史料 | 第 9、10 题 |
+
+做完 1–3 再跑同一套题做对照。**若第二轮漏读率仍 > 20%，就按原规则回退 P0**——
+到那时才是真的"分片策略不成立"，而不是"索引表没写清"。
+
+### 10.4 复现命令
+
+补丁文件要重生成（人设文字从 `assets/masters.json` 取，随构建变化）：
+
+```bash
+python3 - <<'PY'
+import json
+reg = json.load(open('assets/masters.json'))
+who = [m for m in reg['masters'] if m['id'] == 'buffett'][0]
+ind = '\n'.join(('      ' + l if l.strip() else '') for l in who['prefix'].split('\n'))
+open('/tmp/masters-buffett.yml', 'w').write(f"""- id: system-prompt
+  name: '@deepseek-ai/dsh-system-prompt'
+  config:
+    personaPrefix: |
+{ind}
+- insert:
+    - id: masters
+      name: "{__import__('os').getcwd()}/dist/index.js"
+    - id: masters-skills
+      name: "{__import__('os').getcwd()}/dist/skills.js"
+      config: {{ registry: "{__import__('os').getcwd()}/assets/masters.json" }}
+    - id: masters-corpus
+      name: "{__import__('os').getcwd()}/dist/corpus.js"
+      config: {{ registry: "{__import__('os').getcwd()}/assets/masters.json" }}
+""")
+PY
+```
+
+一个坑：headless 的 `dsh-persona` 默认在**部署层**注册了同名段 `deployment:persona-prefix`，
+而本插件设计上是在 **agent 作用域**里遮蔽它。直接挂 persona 插件会报
+`prompt section "deployment:persona-prefix" is already registered`，
+所以上面用 `system-prompt.personaPrefix` 静态注入同一段文字代替——文字等价，作用域不同。
