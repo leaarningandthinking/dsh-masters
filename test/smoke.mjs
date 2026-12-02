@@ -5,7 +5,7 @@
 import { readFile, access } from 'node:fs/promises'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { searchCorpus } from '../dist/corpus.js'
+import { searchCorpus, yearOf } from '../dist/corpus.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 let failed = 0
@@ -143,6 +143,23 @@ const empty = await searchCorpus(join(ROOT, 'masters/sanhuyi/sanhuyi/references'
 check('空查询返回空', empty.length === 0)
 const dup = await searchCorpus(join(ROOT, 'masters/sanhuyi/sanhuyi/references'), '投资', 8)
 check('重复句子被去重', new Set(dup.map(hit => hit.snippet.slice(0, 40))).size === dup.length)
+
+console.log('\n年份抽取（引用出处里的那一行字）')
+// 区间是最容易错的一处：不先拦，"1957-2021" 会被读成 1957 年 20 月。
+check('年份区间', yearOf('1957-2021 年的致股东信', '年份未标') === '1957-2021',
+  yearOf('1957-2021 年的致股东信', '年份未标'))
+check('中文破折号区间', yearOf('1994–2023 年的公开语料', '年份未标') === '1994-2023',
+  yearOf('1994–2023 年的公开语料', '年份未标'))
+check('「到」也算区间', yearOf('1957 到 2021 年', '年份未标') === '1957-2021',
+  yearOf('1957 到 2021 年', '年份未标'))
+check('单独一年去掉「年」', yearOf('2015年致股东信', '年份未标') === '2015',
+  yearOf('2015年致股东信', '年份未标'))
+check('年月日', yearOf('2015-09-18 的访谈', '年份未标') === '2015-09-18',
+  yearOf('2015-09-18 的访谈', '年份未标'))
+check('点分年月', yearOf('2015.9 月', '年份未标') === '2015-09',
+  yearOf('2015.9 月', '年份未标'))
+check('没有年份用 fallback', yearOf('这句话没有年份', '年份未标') === '年份未标',
+  yearOf('这句话没有年份', '年份未标'))
 
 if (failed > 0) {
   console.error(`\n✗ ${failed} 项未通过`)

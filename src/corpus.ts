@@ -41,14 +41,31 @@ const MAX_FILE_BYTES = 12 * 1024 * 1024
 const MAX_FILES = 400
 const SKIP_DIRS = new Set(['node_modules', '.git', '.DS_Store'])
 
-/** 把 "2015年" / "2015-09-18" / "2015.9" 这类抽出来，引用时好说出处。 */
-function yearOf(line: string, fallback: string): string {
-  const match = line.match(/(19|20)\d{2}\s*[-年.\/]?\s*(\d{1,2})?/)
-  if (match) {
-    const [whole, , month] = match
-    return month ? `${match[0].replace(/[.／/]/g, '-').replace('年', '-').replace('月', '')}` : whole
+/**
+ * 把 "2015年" / "2015-09-18" / "2015.9" / "1957–2021" 这类抽出来，引用时好说出处。
+ *
+ * 三种形态按**优先级**匹配，顺序不能换：
+ *   1. 年份区间 `1957-2021` —— 不先拦，`-20` 会被当成月份，输出 "1957-20"；
+ *   2. 具体日期 `2015-09-18` —— 月份限定 1–12，否则区间的后半截会被误吃；
+ *   3. 单个年份 —— 去掉尾随的「年」和空格（旧实现会把 "2015年" 原样吐出来）。
+ * 三段都不中才回 fallback。
+ */
+export function yearOf(line: string, fallback: string): string {
+  const range = /((?:19|20)\d{2})\s*[-–—~至到]\s*((?:19|20)\d{2})/.exec(line)
+  if (range) return `${range[1]}-${range[2]}`
+
+  const dated = /((?:19|20)\d{2})\s*[-年.\/]\s*(\d{1,2})(?:\s*[-月.\/]\s*(\d{1,2}))?(?!\d)/.exec(line)
+  if (dated) {
+    const month = Number(dated[2])
+    if (month >= 1 && month <= 12) {
+      const day = dated[3] === undefined ? '' : `-${dated[3].padStart(2, '0')}`
+      return `${dated[1]}-${String(month).padStart(2, '0')}${day}`
+    }
+    // 月份不合法说明这不是日期（例如被 range 漏掉的其它连写数字），退回单个年份
   }
-  return fallback
+
+  const single = /((?:19|20)\d{2})(?!\d)/.exec(line)
+  return single ? single[1] : fallback
 }
 
 async function collect(dir: string): Promise<string[]> {
@@ -263,10 +280,9 @@ export function apply(ctx: any, config: Config): void {
     name: 'master_search',
     label: '搜他的原话',
     description:
-      `在你所扮演的这位大师的公开语料里搜原话（会话属于谁，就搜谁的语料）。`
-      + `用户问到具体标的、具体观点，或者你要给出一个判断之前，先搜一次；`
-      + `搜到就引用，并说清是哪一篇、哪一年。搜不到就回「这个他没公开谈过」，不要替他推演。`
-      + `查询用短词或短语，不要整句；加引号的短语会按整段匹配。`,
+      `在你扮演的这位大师的语料里搜原话——会话属于谁就搜谁的。`
+      + `给判断或谈具体标的前先搜一次，搜到就注明篇目与年份；搜不到就说「这个他没公开谈过」，别替他推演。`
+      + `查询用 2–4 个词，不要整句；加引号按整段匹配。`,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -294,7 +310,7 @@ export function apply(ctx: any, config: Config): void {
                 file: { type: 'string', description: '语料里的文件' },
                 line: { type: 'integer' },
                 year: { type: 'string', description: '这句话的年份线索' },
-                tier: { type: 'string', description: '原话＝本人原文，可直接引用；提炼＝对他观点的二次概括，只能当大意' },
+                tier: { type: 'string', description: '原话＝本人原文，可直接引用；提炼＝二次概括，只能当大意' },
                 snippet: { type: 'string', description: '原文片段' },
               },
             },
