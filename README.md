@@ -39,7 +39,7 @@ dsh plugin --profile <profile> add github:leaarningandthinking/dsh-masters
 ### 从 npm 装
 
 ```bash
-dsh plugin --profile <profile> add dsh-masters@0.1.0
+dsh plugin --profile <profile> add dsh-masters@0.2.0
 ```
 
 包名 `dsh-masters`，已含 `dist` 与 `masters/` 语料，装完即用。
