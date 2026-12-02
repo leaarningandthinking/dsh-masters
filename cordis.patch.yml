@@ -21,7 +21,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: master-buffett
-        name: "巴菲特"
+        name: "大师-巴菲特"
         description: "找好生意，在价格合适的时候买下来，然后坐着不动。（致股东信与股东会 1957–2021）"
         order: 200
         plugins:
@@ -97,7 +97,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: master-ludinggong
-        name: "超级鹿鼎公"
+        name: "大师-超级鹿鼎公"
         description: "价值选股，趋势选时，估值定仓，波动降本。（雪球 2014–2023）"
         order: 201
         plugins:
@@ -169,7 +169,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: master-sanhuyi
-        name: "散户乙"
+        name: "大师-散户乙"
         description: "把每只股票当成一棵会持续结果的树，兔子撞上来只是惊喜。（东方财富 2009–2020）"
         order: 202
         plugins:

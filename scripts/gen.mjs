@@ -135,13 +135,23 @@ const resolveExpr = sub =>
 
 const indent = (text, pad) => text.split('\n').map(line => (line.trim() === '' ? '' : pad + line)).join('\n')
 
+/**
+ * preset 在客户端模式列表里的显示名，统一加「大师-」前缀。
+ *
+ * 每位大师必须是一个独立 preset（人设前缀、skill 目录、语料都是静态配置，
+ * 而宿主规定会话创建后不能换 preset），所以列表里注定是多行。加统一前缀
+ * 至少让它们连成一组，用户看到的是"一类东西的三个选项"，而不是凭空多出
+ * 三个陌生的模式。卡片上仍然只显示"巴菲特"——前缀是给列表看的，不是给卡片。
+ */
+const presetName = item => `${item.group ?? '大师'}-${item.name}`
+
 const presetRows = masters.map((item, index) => {
   const lines = []
   lines.push(`    - id: preset-master-${item.id}`)
   lines.push(`      name: '@deepseek-ai/dsh-agent-preset'`)
   lines.push(`      config:`)
   lines.push(`        id: master-${item.id}`)
-  lines.push(`        name: ${JSON.stringify(item.name)}`)
+  lines.push(`        name: ${JSON.stringify(presetName(item))}`)
   lines.push(`        description: ${JSON.stringify(`${item.oneday}（${item.era}）`)}`)
   lines.push(`        order: ${200 + index}`)
   lines.push(`        plugins:`)
