@@ -62,7 +62,8 @@
   "scripts": {
     "gen": "node scripts/gen.mjs",
     "build": "node scripts/gen.mjs && node scripts/build.mjs",
-    "test": "node test/smoke.mjs && node test/pnpm.mjs && node test/click.mjs && node test/preset.mjs"
+    "test": "node scripts/lint-skills.mjs --quiet && node test/smoke.mjs && node test/pnpm.mjs && node test/click.mjs && node test/preset.mjs",
+    "lint": "node scripts/lint-skills.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.0"
