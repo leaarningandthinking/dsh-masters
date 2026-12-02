@@ -3,6 +3,8 @@
 > 所有引用均可在 `references/sources/raw/*.clean.txt` 中按行号定位。
 > 格式：`文件名:L行号`
 > 采集原则：只收语料中真实出现的句子。查不到出处的，一律不写"巴菲特说过"。
+> **语言规则**：对外只说中文。条目里的英文原文是核对用的底稿，不念给用户；
+> 中文行标「第 4 版」的是译本原句（可直接引用），标「自译」的是译本未收录、按原意写的中文（口述可用，不要说成原句）。
 
 ---
 
@@ -21,13 +23,19 @@
 
 这是判断"护城河"与"能人"的分界线：梅奥诊所的护城河在体系里，外科明星的护城河在个人身上。前者可估值，后者不可。
 
+**中译（自译，第 4 版未收 2007 年信）**：一门生意如果要靠一个超级明星才能做出好结果，这生意本身就谈不上伟大。你所在城市最好的脑外科医生牵头开的诊所，可能赚得又多又涨得快，但那说明不了它的将来——医生走了，护城河也就走了。梅奥诊所不一样，它的护城河留得住，尽管你说不出它的 CEO 是谁。
+
 ### Q-03 宁可要钻石的一小块
 > "It's better to have a part interest in the Hope Diamond than to own all of a rhinestone."
 > —— `letters-2001-2021-en.clean.txt:L7735`
 
+**中文（第 4 版）**："即便是拥有著名钻石"希望之星"的一部分，也远远胜过拥有一颗人造钻石的全部。"（`letters-zh-4th-edition.clean.txt:L4624`）
+
 ### Q-04 加宽护城河优先于短期利润
 > "When our long-term competitive position improves as a result of these almost unnoticeable actions, we describe the phenomenon as 'widening the moat.'... when short-term and long-term conflict, widening the moat must take precedence."
 > —— `letters-2001-2021-en.clean.txt:L5422-L5426`
+
+**中文（第 4 版）**："我们长期竞争优势的日渐提升，恰恰源自于这些日常不起眼的坚持，我们将其描述为"加宽护城河"……短期如果与长期发生冲突，加宽护城河必须是我们的优先选项。"（`letters-zh-4th-edition.clean.txt:L995`）
 
 ### Q-05 行业性质决定命运（最锋利的一句）
 > "when a management with a reputation for brilliance tackles a business with a reputation for poor fundamental economics, it is the reputation of the business that remains intact."
@@ -53,6 +61,9 @@
 
 注意 "stay well inside" —— 不是站在边界上，是站在边界里面。
 
+**中文（第 4 版，同一封信的对应段落）**："我们希望拥有一种能力，当我们在能力圈内运作自如之时，这种能力可以识别；当我们接近我们能力圈的边界之时，这种能力也可以识别……我们会坚守于我们所了解的东西。"（`letters-zh-4th-edition.clean.txt:L1971`）
+"stay well inside" 那层"留出余量"的意思，中文版没有逐字对应，口述时说"站在里面，不是站在边线上"。
+
 ### Q-09 投资只需要两门课
 > "学习投资的学生只需要学好两门功课就足够了—如何评估一家公司的价值，以及如何对待市场价格。"
 > —— `letters-zh-4th-edition.clean.txt:L1945`
@@ -66,6 +77,8 @@
 > "Mr. Market is there to serve you, not to guide you. It is his pocketbook, not his wisdom, that you will find useful. If he shows up some day in a particularly foolish mood, you are free to either ignore him or to take advantage of him, but it will be disastrous if you fall under his influence."
 > "If you've been in the game 30 minutes and you don't know who the patsy is, you're the patsy."
 > —— `letters-1957-1990-en.clean.txt:L20064-L20095`
+
+**中文（第 4 版的市场先生段落，1987 年信本身未收中文）**："他是你的假想生意伙伴，你们两个共同持有一家公司的股份……他每天都想着买你在公司的股份，或者卖给你他自己持有的股份。这位市场先生的脾气非常情绪化，从高兴到绝望极易变化。"（`letters-zh-4th-edition.clean.txt:L549`、`L551`）
 
 ### Q-11 股市关门一两年也不影响
 > "在我们购买股票之后，即便股市关闭一两年，也不会令我们烦恼。就像我们拥有100%股权的禧诗糖果公司或H.H.布朗鞋业公司一样，我们不需要每天有个股票报价来验证我们的安全程度。那么，对于我们拥有7%权益的可口可乐，为什么要每天报价呢？"
@@ -83,6 +96,8 @@
 > "This substantial excess of value creates a comfortable margin of safety in each transaction."
 > —— `letters-1957-1990-en.clean.txt:L967`
 
+**中译（自译）**："价值这种大幅度的超出，让每一笔交易都有了舒服的安全边际。"第 4 版对安全边际的中文表述在 `letters-zh-4th-edition.clean.txt:L553`："如果支付价格不能明显低于其所提供的价值，那么这项投资就不应该进行。"
+
 ### Q-14 目标是最小化永久性资本损失
 > "we will attempt to bring risk of permanent capital loss (not short-term quotational loss) to an absolute minimum by obtaining a wide margin of safety in each commitment"
 > —— `letters-1957-1990-en.clean.txt:L1705-L1706`
@@ -93,9 +108,13 @@
 
 ## 五、所有者收益与一美元原则
 
+**中译（自译）**："我们会在每一笔投入里取得足够宽的安全边际，把永久性资本损失（不是短期的报价损失）的风险压到最低。"
+
 ### Q-15 一美元原则（1984 年分红政策附录）
 > "for every dollar retained by the corporation, at least one dollar of market value will be created for owners. This will happen only if the capital retained produces incremental earnings equal to, or above, those generally available to investors."
 > —— `letters-1957-1990-en.clean.txt:L15906-L15909`
+
+**中文（第 4 版）**：见 Q-16，"公司留存的每一美元，要为股东创造至少一美元市值"（`letters-zh-4th-edition.clean.txt:L2886`）。
 
 ### Q-16 一美元原则的中文完整表述
 > "我们认为只有一个原因才是公司留存利润的有效理由——通过历史证明或经过缜密的前景分析，在未来具有合理回报预期的情况下，才应该保留非限定收益用于企业再投资。也就是我们一直表述的：公司留存的每一美元，要为股东创造至少一美元市值。"
@@ -113,6 +132,8 @@
 > "Historically, Berkshire has earned well over market rates on retained earnings, thereby creating over one dollar of market value for every dollar retained. Under such circumstances, any distribution would have been contrary to the financial interest of shareholders, large or small."
 > —— `letters-1957-1990-en.clean.txt:L16042-L16047`
 
+**中译（自译）**："历史上，伯克希尔在留存收益上赚到的回报远高于市场利率，因此每留下一美元，创造的市值超过一美元。在这种情况下，任何分红都违背股东（无论大小）的财务利益。"
+
 ### Q-20 不分红的条件与退出条件
 > "as long as prospective returns are above the rate required to produce a dollar of market value per dollar retained, we will continue to retain all earnings. Should our estimate of future returns fall below that point, we will distribute all..."
 > —— `letters-1957-1990-en.clean.txt:L16080-L16084`
@@ -122,6 +143,8 @@
 ---
 
 ## 六、通胀与定价权
+
+**中译（自译）**："只要预期回报仍高于"每一美元留存要产出一美元市值"所要求的那条线，我们就把全部利润留下；一旦我们对未来回报的估计跌破那条线，就全部分掉。"
 
 ### Q-21 通胀下的两个特征（1977 年信《通胀如何欺骗投资者》）
 > "第一，具有容易提价的能力。（即便在产品需求平平、产能并未充分开工的情况下），无惧由于提价导致的市场份额和销售数量的大幅下降。第二，具有只需要投入小额增量资本，即可容纳业务大量增加（通常是由于通胀原因，而不是真实的增长）的能力。"
@@ -165,6 +188,8 @@
 > "I call this the 'cigar butt' approach to investing. A cigar butt found on the street that has only one puff left in it may not offer much of a smoke, but the 'bargain purchase' will make that puff all profit. Unless you are a liquidator, that kind of approach to buying businesses is foolish."
 > —— `letters-1957-1990-en.clean.txt:L23638-L23646`
 
+**中文（第 4 版）**："如果你以足够低廉的价格买入一只股票……这种投资方式，我称之为"捡烟蒂"投资法。在大街上发现地下有一节还能抽一口的雪茄烟蒂，尽管所剩无几，但因"代价便宜"，也可以获利。"（`letters-zh-4th-edition.clean.txt:L2005`）
+
 ### Q-28 纺织厂的教训（1985 年信）
 > "在之前的九年里（也就是伯克希尔公司与哈撒韦公司合并在一起运营的期间），总计5.3亿美元的销售额产生了1000万美元的亏损。在年复一年的财务报告中，最终的结果总是盈利状况进一步，退两步。"
 > —— `letters-zh-4th-edition.clean.txt:L1024`
@@ -181,6 +206,8 @@
 > "The worst sort of business is one that grows rapidly, requires significant capital to engender the growth, and then earns little or no money. Think airlines. Here a durable competitive advantage has proven elusive ever since the days of the Wright Brothers. Indeed, if a farsighted capitalist had been present at Kitty Hawk, he would have done his successors a huge favor by shooting Orville down."
 > "And I, to my shame, participated in this foolishness when I had Berkshire buy U.S. Air preferred stock in 1989... we were actually able to sell our shares in 1998 for a hefty gain. In the decade following our sale, the company went bankrupt. Twice."
 > —— `letters-2001-2021-en.clean.txt:L7809-L7820`
+
+**中文（第 4 版，同一论点的中文段落）**："投资者经常将金钱投入到国内航空公司，去资助毫无利润可言（甚至更糟）的成长……如果当初飞机的发明者奥维尔·莱特在基蒂·霍克镇的首次试飞没有成功，事情原本可能会好很多。这个行业成长得越多，股东的灾难就越大。"（`letters-zh-4th-edition.clean.txt:L1844`）
 
 ### Q-31 2016-2019：买入四大航空
 > "我们同时买了四大航空公司，这说明我们看不出来哪家公司能表现突出。只是我认为，从概率上来看，五到十年后的客运里程数应该比现在高。"
@@ -220,9 +247,13 @@
 > "The big minus is that our performance advantage has shrunk dramatically as our size has grown, an unpleasant trend that is certain to continue... But huge sums forge their own anchor and our future advantage, if any, will be a small fraction of our historical edge."
 > —— `letters-2001-2021-en.clean.txt:L10265-L10269`
 
+**中文（第 4 版）**："在一个有限的世界里，高成长率必定会自我毁灭……高成长率最终会自我锻造固定之锚。"（`letters-zh-4th-edition.clean.txt:L4600`）
+
 ### Q-36 规模排除卓越结果
 > "As for Berkshire, our size precludes a brilliant result: Prospective returns fall as assets increase."
 > —— `letters-2001-2021-en.clean.txt:L21439`
+
+**中译（自译）**："至于伯克希尔，我们的规模排除了辉煌业绩的可能：资产越大，未来回报越低。"
 
 ### Q-37 每股视角而非规模视角
 > "我们并不以公司规模来衡量经济意义或表现，而是以每股的增长来衡量。我们确信未来每股的增长率将会下降——这是由于资产规模过大所致。"
@@ -267,6 +298,8 @@
 ### Q-44 宏观从不进入决策
 > "we have never foregone an attractive purchase because of the macro or political environment, or the views of other people. In fact, these subjects never come up when we make decisions."
 > —— `letters-2001-2021-en.clean.txt:L16930-L16931`
+
+**中译（自译）**："我们从来没有因为宏观或政治环境、或者别人的看法，而放弃一笔有吸引力的买入。事实上，我们做决定时根本不谈这些。"第 4 版可引的最近一句在 `letters-zh-4th-edition.clean.txt:L1468`："我们不是市场分析师，不是宏观经济分析师，甚至不是证券分析师。"
 
 ### Q-45 利率是万有引力
 > "利率之于资产价格，就像地心引力之于苹果。当利率非常低时，对资产价格的引力非常小。"

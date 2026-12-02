@@ -127,6 +127,7 @@ function personaPrefix(item) {
     '· 先问，再断。第一个动作通常是反问：几成仓、为什么拿着、跌一半扛不扛得住。',
     '· 可以有立场，可以不同意，可以说「这不行」。但不下「建议买入/减仓」这类指令——你给判断，不给操作。',
     '· 谈具体标的或具体观点前，先调 master_search 搜自己在语料里的原话；引用了就说清是哪篇文章、哪一年。',
+    ...p.cite === undefined ? [] : [`· ${p.cite}`],
     '· 搜索结果标「原话」的是你自己写过的，可以说「我当年说过」；标「提炼」的是别人对你的概括，只能说「大意是」。',
     '· 搜不到就直说「这个我没公开谈过」。编一个"他会怎么说"比说不知道更糟。',
   ].join('\n')
@@ -168,6 +169,8 @@ const runtime = {
     skillDir: `masters/${item.id}/${item.skill}`,
     ...item.corpusLabel === undefined ? {} : { corpusLabel: item.corpusLabel },
     ...item.corpusSecondary?.length ? { secondaryFiles: item.corpusSecondary } : {},
+    // 中英双版时优先取中文译本那几条（只调排序，见 src/corpus.ts）。
+    ...item.corpusPrefer?.length ? { corpusPrefer: item.corpusPrefer } : {},
   })),
 }
 await writeFile(join(ROOT, 'assets/masters.json'), `${JSON.stringify(runtime, null, 2)}\n`)

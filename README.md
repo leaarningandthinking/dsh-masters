@@ -38,11 +38,23 @@ dsh plugin --profile <profile> add github:leaarningandthinking/dsh-masters
 
 > ⚠️ 本机实测：客户端内置的 pnpm 11.28.5 在 `nodeLinker: hoisted` 下有回归 bug，
 > 装任何包（连 `is-odd`）都报 `ERR_PNPM_EIO: [importPackage] No such file or directory`。
-> pnpm 10.x 同样中招，**pnpm 12 已修复**。撞上了就用：
+> pnpm 10.x 同样中招，**pnpm 12 已修复**。
+>
+> **本插件会把客户端装插件用的 pnpm 换成 12**（`src/pnpm.ts`）。它改的是宿主启动时
+> 注入的 `profileContext.packageManager` —— 那一项优先于插件管理器自己的 `pnpmCommand`
+> 配置，而且是绝对路径（客户端内置的 pnpm.mjs），patch 层改不动，只能在运行时换。
+> 所以要先备一份 pnpm 12：
 >
 > ```bash
-> cd ~/.dsh/profiles/<profile>
-> corepack pnpm install          # 走 pnpm 12
+> npm install --prefix ~/.local/share/dsh-pnpm12 pnpm@12
+> # 换个位置也行，用 DSH_PNPM_DIR 指过去
+> ```
+>
+> 重启客户端后日志里会出现 `[masters] 宿主装插件改用 pnpm 12.25.1`。
+> 只对**客户端界面里**的安装生效；命令行 `dsh plugin` 走的是 PATH 上的 pnpm：
+>
+> ```bash
+> PATH="$HOME/.local/share/dsh-pnpm12/node_modules/.bin:$PATH" dsh plugin --profile <profile> add <pkg>
 > ```
 
 **命令行**（开发时用，指本地目录）：
@@ -116,6 +128,10 @@ npm run build
 ```
 
 `assets/masters.json` 是 host 侧的运行时注册表（人设、语料、skill 的路径）。
+
+语料多语种时可以在 `master.json` 里加 `corpusPrefer`（相对 `references/` 的路径列表），
+命中这批文件的检索结果排前面——用来做到"同一句话优先给中文译本，英文原信留着核对"。
+巴菲特就是这么配的，配上之后人设里也要写清引用规则（见 `persona.cite`）。
 里面的路径一律相对包根——dist 是构建产物，写死绝对路径换台机器就全错。
 
 `cordis.patch.yml` 是生成物，手改会被覆盖。`master.json` 里 `persona.skeleton` 请用第二人称写（"你判断事情的顺序"），用第三人称会让模型跟着用第三人称转述自己。

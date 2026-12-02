@@ -2,18 +2,64 @@
 
 // src/index.ts
 import { mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join as join2 } from "node:path";
 import { fileURLToPath } from "node:url";
-import { homedir } from "node:os";
+import { homedir as homedir2 } from "node:os";
 
 // src/shared.ts
 var WORKSPACE_DIR_NAME = "\u5927\u5E08\u5BF9\u8BDD";
+
+// src/pnpm.ts
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+var MIN_MAJOR = 12;
+function candidates() {
+  const list = [];
+  const configured = process.env.DSH_PNPM_DIR;
+  if (configured) list.push(configured);
+  list.push(join(homedir(), ".local/share/dsh-pnpm12/node_modules/pnpm"));
+  return list;
+}
+function versionOf(dir) {
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    const version = String(pkg?.version ?? "");
+    return /^\d+\.\d+\.\d+/.test(version) ? version : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function preferredPnpm(previous) {
+  for (const dir of candidates()) {
+    const version = versionOf(dir);
+    if (version === void 0 || Number(version.split(".")[0]) < MIN_MAJOR) continue;
+    const entry = join(dir, "bin/pnpm.mjs");
+    if (!existsSync(entry)) continue;
+    const env = { ...previous?.env ?? {} };
+    if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
+    return {
+      version,
+      entry,
+      invocation: { command: process.execPath, args: ["--expose-internals", entry], env }
+    };
+  }
+  return void 0;
+}
+function switchHostPnpm(profile) {
+  if (!profile || typeof profile !== "object") return void 0;
+  if (profile.packageManager === void 0) return void 0;
+  const preferred = preferredPnpm(profile.packageManager);
+  if (!preferred) return void 0;
+  profile.packageManager = preferred.invocation;
+  return preferred.version;
+}
 
 // src/index.ts
 var name = "masters";
 var inject = [];
 function workspaceRoot() {
-  return join(homedir(), "Documents", WORKSPACE_DIR_NAME);
+  return join2(homedir2(), "Documents", WORKSPACE_DIR_NAME);
 }
 async function apply(ctx) {
   const tag = "[masters]";
@@ -21,12 +67,12 @@ async function apply(ctx) {
   let line;
   try {
     const here = fileURLToPath(new URL(".", import.meta.url));
-    const manifest = JSON.parse(await readFile(join(here, "../assets/manifest.json"), "utf8"));
+    const manifest = JSON.parse(await readFile(join2(here, "../assets/manifest.json"), "utf8"));
     const entries = manifest.masters ?? [];
     const names = entries.map((item) => item.name);
     try {
       await mkdir(root, { recursive: true });
-      for (const item of entries) await mkdir(join(root, item.id), { recursive: true });
+      for (const item of entries) await mkdir(join2(root, item.id), { recursive: true });
     } catch (error) {
       console.warn(`${tag} \u51C6\u5907\u5DE5\u4F5C\u76EE\u5F55\u5931\u8D25\uFF1A${error instanceof Error ? error.message : String(error)}`);
     }
@@ -36,6 +82,27 @@ async function apply(ctx) {
   }
   console.log(`${tag} ${line}`);
   ctx.logger?.info?.(line);
+  applyHostPnpm(ctx, tag);
+}
+function applyHostPnpm(ctx, tag) {
+  const run = (profile) => {
+    try {
+      const version = switchHostPnpm(profile);
+      if (version) console.log(`${tag} \u5BBF\u4E3B\u88C5\u63D2\u4EF6\u6539\u7528 pnpm ${version}`);
+    } catch (error) {
+      console.warn(`${tag} \u5207\u6362 pnpm \u5931\u8D25\uFF1A${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  try {
+    const profile = ctx.get?.("profileContext");
+    if (profile) {
+      run(profile);
+      return;
+    }
+    ctx.inject?.(["profileContext"], (inner) => run(inner.profileContext));
+  } catch (error) {
+    console.warn(`${tag} \u53D6\u4E0D\u5230 profileContext\uFF1A${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 var index_default = { name, inject, apply };
 export {

@@ -134,12 +134,19 @@ function tierOf(file, secondary) {
   if (normalized.startsWith("sources/")) return "\u539F\u8BDD";
   return "\u63D0\u70BC";
 }
+function matchesPrefer(file, prefer) {
+  for (const item of prefer) {
+    if (file === item || file.endsWith(`/${item}`)) return true;
+  }
+  return false;
+}
 var fileCache = /* @__PURE__ */ new Map();
-async function searchCorpus(corpusDir, query, limit, secondaryFiles = []) {
+async function searchCorpus(corpusDir, query, limit, secondaryFiles = [], preferFiles = []) {
   const { phrases, words } = parseQuery(query);
   if (phrases.length === 0 && words.length === 0) return [];
   const files = await collect(corpusDir);
   const secondary = new Set(secondaryFiles.map((item) => item.replace(/\\/g, "/")));
+  const prefer = new Set(preferFiles.map((item) => item.replace(/\\/g, "/")));
   const hits = [];
   for (const file of files) {
     let info;
@@ -152,6 +159,7 @@ async function searchCorpus(corpusDir, query, limit, secondaryFiles = []) {
     const rel = relative(corpusDir, file).replace(/\\/g, "/");
     if (!rel.includes("/")) continue;
     const tier = tierOf(rel, secondary);
+    const boost = prefer.size > 0 && matchesPrefer(rel, prefer) ? 1.35 : 1;
     const cached = fileCache.get(file);
     let lines;
     if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
@@ -178,7 +186,7 @@ ${lines[index + 1]}` : line;
         line: index + 1,
         year: yearOf(body, "\u5E74\u4EFD\u672A\u6807"),
         snippet: body.trim().slice(0, 220),
-        score: scored.score,
+        score: scored.score * boost,
         matched: scored.matched,
         tier
       });
@@ -278,7 +286,13 @@ ${body}
       if (query.length === 0) {
         return { masterName: who.name, query, count: 0, hits: [] };
       }
-      const hits = await searchCorpus(who.corpusDir, query, limit, who.secondaryFiles ?? []);
+      const hits = await searchCorpus(
+        who.corpusDir,
+        query,
+        limit,
+        who.secondaryFiles ?? [],
+        who.corpusPrefer ?? []
+      );
       return {
         masterName: who.name,
         query,

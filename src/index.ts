@@ -10,14 +10,16 @@
  * 目录由宿主静默备好（十几个空文件夹，看不见），工作区记录等用户真的用到才建。
  * 结果是：侧栏里的工作区数量 = 用户真正聊过的大师数，而不是大师总数。
  *
- * 除此之外它刻意保持空：不注册工具、不注册命令、不加提示段。
- * 普通会话不该因为装了「与大师对话」而多出任何东西。
+ * 除此之外它只多做一件事：把客户端宿主的「装插件」换成 pnpm 12（见 pnpm.ts，
+ * 客户端内置的 11 在 hoisted 布局上装不了插件）。不注册工具、不注册命令、
+ * 不加提示段——普通会话不该因为装了「与大师对话」而多出任何东西。
  */
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import { WORKSPACE_DIR_NAME } from './shared.js'
+import { switchHostPnpm } from './pnpm.js'
 
 export const name = 'masters'
 
@@ -60,6 +62,37 @@ export async function apply(ctx: any): Promise<void> {
   // 只信它的话，这个入口"到底跑没跑"就永远看不见。
   console.log(`${tag} ${line}`)
   ctx.logger?.info?.(line)
+
+  applyHostPnpm(ctx, tag)
+}
+
+/**
+ * 换掉宿主注入的 pnpm。profileContext 是普通对象字面量，插件管理器每次操作
+ * 都重新读它，所以就地改写就够了；服务还没就绪时用 ctx.inject 等它一下。
+ *
+ * 失败一律吞掉只打一行警告：装插件换不了 pnpm 顶多是装不上插件，
+ * 而插件入口抛错会让整个 profile 起不来——两者的代价差得太远。
+ */
+function applyHostPnpm(ctx: any, tag: string): void {
+  const run = (profile: any): void => {
+    try {
+      const version = switchHostPnpm(profile)
+      if (version) console.log(`${tag} 宿主装插件改用 pnpm ${version}`)
+    } catch (error) {
+      console.warn(`${tag} 切换 pnpm 失败：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  try {
+    const profile = ctx.get?.('profileContext')
+    if (profile) {
+      run(profile)
+      return
+    }
+    ctx.inject?.(['profileContext'], (inner: any) => run(inner.profileContext))
+  } catch (error) {
+    console.warn(`${tag} 取不到 profileContext：${error instanceof Error ? error.message : String(error)}`)
+  }
 }
 
 export default { name, inject, apply }

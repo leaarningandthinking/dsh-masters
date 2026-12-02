@@ -140,6 +140,20 @@ function tierOf(file: string, secondary: Set<string>): '原话' | '提炼' {
 }
 
 /**
+ * 中英双版语料的取用倾向：同一句话，先给中文译本那一条。
+ *
+ * 加成而不排除——英文原信仍是可核查的底稿，用户点名要原句（或者中文版
+ * 根本没收录那一年）时它必须还搜得出来。所以这里只调排序，不改可用性。
+ * 命中写法的宽容度：既收 `sources/raw/x.txt`，也收裸文件名 `x.txt`。
+ */
+function matchesPrefer(file: string, prefer: Set<string>): boolean {
+  for (const item of prefer) {
+    if (file === item || file.endsWith(`/${item}`)) return true
+  }
+  return false
+}
+
+/**
  * 文件内容缓存。
  *
  * 巴菲特的语料是 645 万字符／12 MB，一次检索要 split 出二十多万行。
@@ -153,12 +167,14 @@ export async function searchCorpus(
   query: string,
   limit: number,
   secondaryFiles: string[] = [],
+  preferFiles: string[] = [],
 ): Promise<Hit[]> {
   const { phrases, words } = parseQuery(query)
   if (phrases.length === 0 && words.length === 0) return []
 
   const files = await collect(corpusDir)
   const secondary = new Set(secondaryFiles.map(item => item.replace(/\\/g, '/')))
+  const prefer = new Set(preferFiles.map(item => item.replace(/\\/g, '/')))
   const hits: Hit[] = []
 
   for (const file of files) {
@@ -174,6 +190,8 @@ export async function searchCorpus(
     // 语料目录根下的 .md 都是关于这份语料的说明（质量检查、索引），不是他的发言
     if (!rel.includes('/')) continue
     const tier = tierOf(rel, secondary)
+    // 中文译本优先：同分时把译本抬上去，英文原信不至于被压到搜不到。
+    const boost = prefer.size > 0 && matchesPrefer(rel, prefer) ? 1.35 : 1
 
     const cached = fileCache.get(file)
     let lines: string[]
@@ -202,7 +220,7 @@ export async function searchCorpus(
         line: index + 1,
         year: yearOf(body, '年份未标'),
         snippet: body.trim().slice(0, 220),
-        score: scored.score,
+        score: scored.score * boost,
         matched: scored.matched,
         tier,
       })
@@ -317,7 +335,13 @@ export function apply(ctx: any, config: Config): void {
       if (query.length === 0) {
         return { masterName: who.name, query, count: 0, hits: [] }
       }
-      const hits = await searchCorpus(who.corpusDir, query, limit, who.secondaryFiles ?? [])
+      const hits = await searchCorpus(
+        who.corpusDir,
+        query,
+        limit,
+        who.secondaryFiles ?? [],
+        who.corpusPrefer ?? [],
+      )
       return {
         masterName: who.name,
         query,

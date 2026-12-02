@@ -66,6 +66,11 @@ export interface MasterConfig {
   corpusLabel?: string
   /** 相对 corpusDir：别人写的解读，不能当"他说过"。 */
   secondaryFiles?: string[]
+  /**
+   * 相对 corpusDir：原文里要**优先**取用的那一批（同一句有中英两版时用中文版）。
+   * 只影响排序，不影响能不能被搜到——英文原信仍是可核查的那一份。
+   */
+  corpusPrefer?: string[]
   /** skill 目录（含 SKILL.md）。 */
   skillDir?: string
 }

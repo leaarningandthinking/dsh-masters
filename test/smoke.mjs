@@ -89,6 +89,29 @@ for (const item of cases) {
   }
 }
 
+console.log('\n中文译本优先')
+
+// 巴菲特的语料是中英双版。定下的规矩是"说话用中文译本"，翻译成代码就是排序偏好：
+// 同一句话有中英两条时中文排前面；但英文原信必须还搜得出来——它是可核查的底稿。
+const buffettRefs = join(ROOT, 'masters/buffett/buffett/references')
+const buffettMeta = JSON.parse(await readFile(join(ROOT, 'masters/buffett/master.json'), 'utf8'))
+check('巴菲特配了 corpusPrefer', Array.isArray(buffettMeta.corpusPrefer) && buffettMeta.corpusPrefer.length > 0)
+check(
+  '人设里写了"只用中文译本"这条',
+  runtime.masters.find(item => item.id === 'buffett')?.prefix.includes('中文译本') === true,
+)
+const zhFirst = await searchCorpus(
+  buffettRefs, 'GEICO', 4,
+  buffettMeta.corpusSecondary ?? [], buffettMeta.corpusPrefer ?? [],
+)
+check('同一查询下中文译本排在前面', zhFirst[0]?.file.includes('letters-zh') === true, zhFirst[0]?.file)
+const enKept = await searchCorpus(buffettRefs, 'widening the moat', 6, [], buffettMeta.corpusPrefer ?? [])
+check(
+  '英文原信没被排掉（仍可核对）',
+  enKept.some(hit => hit.file.includes('-en.clean')),
+  enKept.map(hit => hit.file).join(' | '),
+)
+
 console.log('\n二手解读不冒充原话')
 const buffettDir = join(ROOT, 'masters/buffett/buffett/references')
 const hagstrom = 'sources/raw/buffett-way-hagstrom.clean.txt'
