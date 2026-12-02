@@ -79,6 +79,12 @@ if (problems.length > 0) {
 
 const manifest = {
   generatedAt: new Date().toISOString(),
+  /**
+   * 大师工作区的父目录（相对宿主 home）。客户端用它 + ctx.remote.$host.home
+   * 拼出绝对路径，第一次点某位大师时按需注册工作区。
+   * 只写相对部分：dist 是构建时产出的，写死构建机的绝对路径，换台机器就错。
+   */
+  workspaceRoot: 'Documents/大师对话',
   masters: masters.map(item => ({
     id: item.id,
     name: item.name,
@@ -126,145 +132,134 @@ function personaPrefix(item) {
   ].join('\n')
 }
 
-/** 从本包解析 masters 目录：官方 preset 用的同一套 baseUrl + createRequire 写法。 */
-const resolveExpr = sub =>
+/**
+ * 从本包解析某个子路径，写成宿主能求值的 !!js 表达式。
+ *
+ * 不能写死绝对路径：不同安装方式（软链 / 复制 / pnpm store）落点不同。
+ * baseUrl + createRequire 是官方 preset 自己的写法，跟着它走。
+ */
+const pkgPathExpr = (...segments) =>
   `!!js process.getBuiltinModule('node:path').join(`
   + `process.getBuiltinModule('node:path').dirname(`
   + `process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('${PKG.name}/package.json')`
-  + `), 'masters', '${sub}')`
+  + `)${segments.map(item => `, '${item}'`).join('')})`
 
 const indent = (text, pad) => text.split('\n').map(line => (line.trim() === '' ? '' : pad + line)).join('\n')
 
 /**
- * preset 在客户端模式列表里的显示名，统一加「大师-」前缀。
+ * host 侧运行时注册表：人设、语料、skill 的实际位置。
  *
- * 每位大师必须是一个独立 preset（人设前缀、skill 目录、语料都是静态配置，
- * 而宿主规定会话创建后不能换 preset），所以列表里注定是多行。加统一前缀
- * 至少让它们连成一组，用户看到的是"一类东西的三个选项"，而不是凭空多出
- * 三个陌生的模式。卡片上仍然只显示"巴菲特"——前缀是给列表看的，不是给卡片。
+ * 为什么不写进 cordis.patch.yml：三个插件（persona / skills / corpus）都要这份列表，
+ * 写三遍就是三份 900 字的缩进 YAML，改一处漏两处的概率不低。这里存一份，
+ * 插件按 registry 路径读。
+ *
+ * 路径一律**相对包根**：dist 是构建产物，写死构建机的绝对路径，装到别处就全错。
+ * 插件从 registry 的绝对路径反推包根（registry 在 assets/ 下，上一级就是包根）。
  */
-const presetName = item => `${item.group ?? '大师'}-${item.name}`
+const runtime = {
+  generatedAt: new Date().toISOString(),
+  /** 大师工作区父目录（相对宿主 home）。客户端与宿主入口都从这里取。 */
+  workspaceRoot: 'Documents/大师对话',
+  masters: masters.map(item => ({
+    id: item.id,
+    name: item.name,
+    prefix: personaPrefix(item),
+    corpusDir: `masters/${item.id}/${item.corpus}`,
+    skillDir: `masters/${item.id}/${item.skill}`,
+    ...item.corpusLabel === undefined ? {} : { corpusLabel: item.corpusLabel },
+    ...item.corpusSecondary?.length ? { secondaryFiles: item.corpusSecondary } : {},
+  })),
+}
+await writeFile(join(ROOT, 'assets/masters.json'), `${JSON.stringify(runtime, null, 2)}\n`)
 
-const presetRows = masters.map((item, index) => {
-  const lines = []
-  lines.push(`    - id: preset-master-${item.id}`)
-  lines.push(`      name: '@deepseek-ai/dsh-agent-preset'`)
-  lines.push(`      config:`)
-  lines.push(`        id: master-${item.id}`)
-  lines.push(`        name: ${JSON.stringify(presetName(item))}`)
-  lines.push(`        description: ${JSON.stringify(`${item.oneday}（${item.era}）`)}`)
-  lines.push(`        order: ${200 + index}`)
-  lines.push(`        plugins:`)
-  // 人格：常驻前缀。suffix 置空——不继承部署级后缀，否则会混进通用助手的语气。
-  lines.push(`          - id: persona`)
-  lines.push(`            name: '@deepseek-ai/dsh-persona'`)
-  lines.push(`            config:`)
-  lines.push(`              prefix: |`)
-  lines.push(indent(personaPrefix(item), '                '))
-  lines.push(`              suffix: ''`)
-  lines.push(`          - id: skill-filesystem`)
-  lines.push(`            name: '@deepseek-ai/dsh-skill-filesystem'`)
-  lines.push(`            config:`)
-  lines.push(`              providerName: master-${item.id}`)
-  lines.push(`              includeDefaultRoots: false`)
-  lines.push(`              watch: false`)
-  lines.push(`              customSkillDirs:`)
-  lines.push(`                - ${resolveExpr(item.id)}`)
-  lines.push(`          - id: tool-skill`)
-  lines.push(`            name: '@deepseek-ai/dsh-tool-skill'`)
-  lines.push(`          - id: tool-fs`)
-  lines.push(`            name: '@deepseek-ai/dsh-tool-fs'`)
-  lines.push(`            config:`)
-  lines.push(`              applyPatch: false`)
+/**
+ * 一个 preset 承载所有大师。
+ *
+ * 曾经是"一位大师一个 preset"，代价是模式下拉里每加一位就多一行——十几位之后
+ * 那列表没法看，而且宿主没有隐藏 preset 的开关。所以把身份从 preset 配置挪到
+ * 渲染期：preset 只声明"这里有三位大师"，具体是谁由会话的工作目录决定
+ * （~/Documents/大师对话/<id>）。
+ *
+ * 三个 dsh-masters/* 插件各管一层，判据完全相同：
+ *   persona  人设前缀
+ *   skills   只投放这位大师那一个 skill
+ *   corpus   master_search 只搜这位大师的语料
+ */
+const presetPlugins = [
+  // 人设：注册 {{master_persona}} 变量 + 抢占 deployment:persona-prefix 段。
+  // 因此这里不再挂 @deepseek-ai/dsh-persona —— 静态 prefix 正是要摆脱的东西。
+  `          - id: persona-dynamic
+            name: '${PKG.name}/persona'
+            config:
+              registry: ${pkgPathExpr('assets', 'masters.json')}`,
+  // skill：宿主本来就按 cwd 选 skill（SkillLookupOptions.cwd），这里顺着它做。
+  // 不用 dsh-skill-filesystem 是因为它的 customSkillDirs 是静态配置，会一次列出所有大师的 skill。
+  `          - id: skills
+            name: '${PKG.name}/skills'
+            config:
+              registry: ${pkgPathExpr('assets', 'masters.json')}`,
+  // 读 skill 全文、读书写文件：仍然要，skill 是渐进披露的。
+  `          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'`,
+  `          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false`,
   // sampleOverCapGlobResults 是必填项且没有回退值 —— 宿主故意不给默认，
   // 逼部署自己决定"结果超上限时怎么排序"。漏了它整个 preset 会被判 invalid，
   // 报错发生在用户点卡片的那一刻，而不是启动时（见 docs 第 15 节）。
-  lines.push(`          - id: tool-fs-search`)
-  lines.push(`            name: '@deepseek-ai/dsh-tool-fs-search'`)
-  lines.push(`            config:`)
-  lines.push(`              sampleOverCapGlobResults: false`)
-  lines.push(`          - id: corpus`)
-  lines.push(`            name: '${PKG.name}/corpus'`)
-  lines.push(`            config:`)
-  lines.push(`              masterId: ${item.id}`)
-  lines.push(`              masterName: ${JSON.stringify(item.name)}`)
-  lines.push(`              corpusDir: ${resolveExpr(`${item.id}/${item.corpus}`)}`)
-  // 语料的形状不一样：鹿鼎公是论坛帖子，巴菲特是股东信 + 股东会问答，
-  // 让工具自报家门，否则模型会去"论坛发言"里找一封 1977 年的信。
-  if (item.corpusLabel) lines.push(`              corpusLabel: ${JSON.stringify(item.corpusLabel)}`)
-  if (item.corpusSecondary?.length) {
-    // 二手解读混在 sources/ 下，按目录判断会被当成"他说过"。点名降级。
-    lines.push(`              secondaryFiles:`)
-    for (const file of item.corpusSecondary) lines.push(`                - ${JSON.stringify(file)}`)
-  }
+  `          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false`,
+  `          - id: corpus
+            name: '${PKG.name}/corpus'
+            config:
+              registry: ${pkgPathExpr('assets', 'masters.json')}`,
   // 没有 compaction 的会话，谈到第十五轮就会撞上上下文上限——而"被一个人说服"
-  // 恰恰是多轮的事，前两轮只会得到结论。isolate 让每位大师有独立的压缩历史。
-  lines.push(`          - id: compaction`)
-  lines.push(`            name: cordis:group`)
-  lines.push(`            group: true`)
-  lines.push(`            isolate:`)
-  lines.push(`              compaction: true`)
-  lines.push(`            config:`)
-  lines.push(`              - id: compaction-basic`)
-  lines.push(`                name: '@deepseek-ai/dsh-compaction-basic'`)
-  lines.push(`              - id: command-compact`)
-  lines.push(`                name: '@deepseek-ai/dsh-command-compact'`)
-  return lines.join('\n')
-})
+  // 恰恰是多轮的事，前两轮只会得到结论。isolate 让压缩历史只属于这个 preset。
+  `          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'`,
+].join('\n')
 
 const patch = `# ${PKG.name} 组合包配置层 —— 由 scripts/gen.mjs 生成，勿手改。
 #
-# 这一层声明 N 个 agent preset：每位大师一个。
+# 只声明**一个** agent preset：所有大师共用它。
 # 安装方式（客户端「设置 → 插件」添加本地目录，或 dsh plugin add）后重启生效。
 #
-# 每个 preset 里只有四样东西：
-#   persona            常驻人设（短、硬，保证一次语料都不读也不露馅）
-#   skill-filesystem   只挂他自己那一个 skill —— 落在 preset 自己的层里，别人看不见
-#   tool-skill / fs    按需读 SKILL.md 与 references
-#   corpus             master_search：在自己的语料里搜原话
-#
-# 为什么 customSkillDirs 用 !!js 而不是写死路径：不同安装方式（链接 / 复制）
-# 落点不同。baseUrl + createRequire 是官方 preset 自己的写法，跟着它走。
+# 谁是"这一轮的大师"不写在配置里，而由会话的工作目录决定：
+# 卡片从 ~/Documents/大师对话/<id> 开新会话，cwd 末段就是那位大师。
+# 于是加一位大师 = 加一个目录 + 重跑 npm run gen，模式下拉里永远只有一行。
 
 - insert:
     # 这条不做别的事，只是让本包作为 cordis 插件被加载一次 ——
     # 宿主只给「已加载的插件」登记客户端 bundle，否则卡片墙永远不会出现在浏览器里。
     - id: masters
       name: dsh-masters
-${presetRows.join('\n')}
+    - id: preset-master
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: master
+        # 下拉里的一行。不带任何大师名字——它承载的是"和某位大师对话"这个模式本身。
+        name: "大师"
+        description: ${JSON.stringify(`和一位投资大师对话：${masters.map(item => item.name).join('、')}`)}
+        order: 199
+        plugins:
+${presetPlugins}
 `
 await writeFile(join(ROOT, 'cordis.patch.yml'), patch)
-
-/* ── 原型：一个 preset 覆盖所有大师（只在 MASTERS_PROTO=1 时生成） ───────── */
-
-// 十几位大师就是十几行下拉。宿主没有「隐藏 preset」的开关，所以收敛成一个模式
-// 只能把身份挪到渲染期：人设由 dsh-masters/persona 按会话算。
-// 这条产物不改正式 patch，也不进 desktop——用 `dsh --patch assets/proto.yml` 叠加验证。
-if (process.env.MASTERS_PROTO === '1') {
-  const proto = ['- insert:']
-  proto.push(`    - id: preset-master`)
-  proto.push(`      name: '@deepseek-ai/dsh-agent-preset'`)
-  proto.push(`      config:`)
-  proto.push(`        id: master`)
-  proto.push(`        name: "大师（原型）"`)
-  proto.push(`        description: "一个 preset 覆盖所有大师，人设按会话算"`)
-  proto.push(`        order: 199`)
-  proto.push(`        plugins:`)
-  proto.push(`          - id: persona-dynamic`)
-  proto.push(`            name: 'dsh-masters/persona'`)
-  proto.push(`            config:`)
-  proto.push(`              masters:`)
-  for (const item of masters) {
-    proto.push(`                - id: ${item.id}`)
-    proto.push(`                  name: ${JSON.stringify(item.name)}`)
-    proto.push(`                  prefix: |`)
-    proto.push(indent(personaPrefix(item), '                    '))
-  }
-  await writeFile(join(ROOT, 'assets/proto.yml'), `${proto.join('\n')}\n`)
-}
 
 /* ── 汇总 ──────────────────────────────────────────────────────────────── */
 
 console.log(`✓ 生成 ${masters.length} 位大师：${masters.map(item => item.name).join('、')}`)
 console.log(`  assets/manifest.json   ${manifest.masters.length} 张卡片（客户端构建时内联）`)
-console.log(`  cordis.patch.yml       ${presetRows.length} 条 preset 声明`)
+console.log(`  assets/masters.json    ${runtime.masters.length} 份人设/语料/skill 路径（host 侧读）`)
+console.log(`  cordis.patch.yml       1 条 preset 声明（所有大师共用，按工作目录分配）`)

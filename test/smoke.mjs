@@ -25,16 +25,23 @@ const patch = await readFile(join(ROOT, 'cordis.patch.yml'), 'utf8')
 console.log('\n生成物一致性')
 
 check('manifest 有大师', manifest.masters.length > 0)
+
+// 一个 preset 承载所有大师：patch 里只有一条声明，跟卡片数量无关。
+// 这条断言把"每位大师一个 preset"的老路钉死——那正是下拉行数爆炸的根源。
+const runtime = JSON.parse(await readFile(join(ROOT, 'assets/masters.json'), 'utf8'))
 check(
-  'preset 声明数与卡片数一致',
-  (patch.match(/preset-master-/g) || []).length === manifest.masters.length,
-  `patch ${(patch.match(/preset-master-/g) || []).length} / manifest ${manifest.masters.length}`,
+  'patch 里只有 1 条 preset',
+  (patch.match(/- id: preset-master$/gm) || []).length === 1,
+  `实际 ${(patch.match(/- id: preset-master$/gm) || []).length} 条`,
 )
+check('卡片数与注册表一致', manifest.masters.length === runtime.masters.length,
+  `manifest ${manifest.masters.length} / registry ${runtime.masters.length}`)
 
 for (const master of manifest.masters) {
-  const id = `master-${master.id}`
-  check(`${id} 在 patch 里`, patch.includes(`id: ${id}`))
-  check(`${id} 有 persona`, patch.includes(`providerName: ${id}`))
+  const entry = runtime.masters.find(item => item.id === master.id)
+  check(`${master.name} 在注册表里`, entry !== undefined)
+  check(`${master.name} 有人设前缀`, typeof entry?.prefix === 'string' && entry.prefix.length > 200,
+    `${entry?.prefix?.length ?? 0} 字符`)
   check(
     `${master.name} 色彩齐全`,
     Boolean(master.theme && master.theme.accent && master.theme.darkAccent && master.theme.wash && master.theme.darkWash),
@@ -46,11 +53,16 @@ for (const master of manifest.masters) {
   check(`${master.name} 的 SKILL.md 可读`, typeof skill === 'string' && skill.length > 500)
 }
 
-console.log('\npreset 不串味')
-check('每个人挂的是自己的 provider', !/providerName: master-(\w+)[\s\S]{0,200}master-(?!\1)/.test(patch))
-const corpusDirs = (patch.match(/masters', '([\w/-]+)'\)/g) || [])
-  .map(item => /'([\w/-]+)'\)/.exec(item)[1])
-check('没有人共享语料目录', new Set(corpusDirs).size >= manifest.masters.length, corpusDirs.join(' / '))
+console.log('\n身份不串味')
+// 静态 skill 目录会让系统提示一次列出所有大师的 skill，模型就会挑错人。
+check('没有用 skill-filesystem 静态挂目录', !patch.includes('dsh-skill-filesystem'))
+check('没有用 dsh-persona 的静态 prefix', !patch.includes('@deepseek-ai/dsh-persona'))
+const corpusDirs = runtime.masters.map(item => item.corpusDir)
+check('没有人共享语料目录', new Set(corpusDirs).size === runtime.masters.length, corpusDirs.join(' / '))
+const skillDirs = runtime.masters.map(item => item.skillDir)
+check('没有人共享 skill 目录', new Set(skillDirs).size === runtime.masters.length, skillDirs.join(' / '))
+// 人设里必须写着自己的名字，否则就是串了别人的 prefix
+check('每个人设都自报姓名', runtime.masters.every(item => item.prefix.includes(item.name)))
 
 console.log('\n语料检索')
 

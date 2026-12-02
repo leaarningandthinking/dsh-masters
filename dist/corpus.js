@@ -3,6 +3,59 @@
 // src/corpus.ts
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
+
+// src/shared.ts
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+var WORKSPACE_DIR_NAME = "\u5927\u5E08\u5BF9\u8BDD";
+function loadRegistry(registryPath, tag) {
+  if (typeof registryPath !== "string" || registryPath === "") {
+    console.warn(`${tag} config.registry \u6CA1\u7ED9\uFF0C\u627E\u4E0D\u5230\u5927\u5E08\u5217\u8868`);
+    return null;
+  }
+  try {
+    const raw = JSON.parse(readFileSync(registryPath, "utf8"));
+    const pkgRoot = dirname(dirname(registryPath));
+    const list = (raw?.masters ?? []).map((item) => ({
+      ...item,
+      corpusDir: typeof item.corpusDir === "string" ? resolve(pkgRoot, item.corpusDir) : void 0,
+      skillDir: typeof item.skillDir === "string" ? resolve(pkgRoot, item.skillDir) : void 0
+    }));
+    return {
+      workspaceRoot: typeof raw?.workspaceRoot === "string" ? raw.workspaceRoot : `Documents/${WORKSPACE_DIR_NAME}`,
+      masters: list
+    };
+  } catch (error) {
+    console.warn(`${tag} \u8BFB\u4E0D\u5230 registry\uFF08${registryPath}\uFF09\uFF1A${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+function lastSegment(path) {
+  if (typeof path !== "string") return "";
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const cut = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  return cut === -1 ? trimmed : trimmed.slice(cut + 1);
+}
+function masterOfCwd(cwd, masters) {
+  const id = lastSegment(cwd);
+  if (id === "") return null;
+  return masters.find((item) => item.id === id) ?? null;
+}
+function cwdOf(context) {
+  const agent = context?.agent;
+  if (!agent) return void 0;
+  const candidates = [
+    agent.session?.header?.cwd,
+    agent.session?.cwd,
+    agent.cwd
+  ];
+  for (const item of candidates) {
+    if (typeof item === "string" && item !== "") return item;
+  }
+  return void 0;
+}
+
+// src/corpus.ts
 var name = "masters-corpus";
 var inject = ["tools"];
 var TAG = "[masters/corpus]";
@@ -148,18 +201,16 @@ function apply(ctx, config) {
     console.warn(`${TAG} \u5BBF\u4E3B\u6CA1\u6709 tools \u670D\u52A1\uFF0Cmaster_search \u4E0D\u53EF\u7528`);
     return;
   }
-  const dir = config?.corpusDir;
-  const who = config?.masterName ?? config?.masterId ?? "\u8FD9\u4F4D\u5927\u5E08";
-  const what = config?.corpusLabel ?? "\u516C\u5F00\u8BED\u6599\uFF08\u6587\u7AE0\u3001\u4E13\u680F\u3001\u5B9E\u76D8\u8BB0\u5F55\u3001\u8BBA\u575B\u53D1\u8A00\uFF09";
-  const secondary = config?.secondaryFiles ?? [];
-  if (!dir) {
-    console.warn(`${TAG} \u7F3A\u5C11 corpusDir\uFF0Cmaster_search \u4E0D\u53EF\u7528`);
+  const registry = loadRegistry(config?.registry, TAG);
+  const masters = registry?.masters ?? [];
+  if (masters.length === 0) {
+    console.warn(`${TAG} \u6CA1\u6709\u8BFB\u5230 masters \u6CE8\u518C\u8868\uFF0Cmaster_search \u4E0D\u53EF\u7528`);
     return;
   }
   const definition = {
     name: "master_search",
     label: "\u641C\u4ED6\u7684\u539F\u8BDD",
-    description: `\u5728${who}\u7684${what}\u91CC\u641C\u539F\u8BDD\u3002\u7528\u6237\u95EE\u5230\u5177\u4F53\u6807\u7684\u3001\u5177\u4F53\u89C2\u70B9\uFF0C\u6216\u8005\u4F60\u8981\u7ED9\u51FA\u4E00\u4E2A\u5224\u65AD\u4E4B\u524D\uFF0C\u5148\u641C\u4E00\u6B21\uFF1B\u641C\u5230\u5C31\u5F15\u7528\uFF0C\u5E76\u8BF4\u6E05\u662F\u54EA\u4E00\u7BC7\u3001\u54EA\u4E00\u5E74\u3002\u641C\u4E0D\u5230\u5C31\u56DE\u300C\u8FD9\u4E2A\u4ED6\u6CA1\u516C\u5F00\u8C08\u8FC7\u300D\uFF0C\u4E0D\u8981\u66FF\u4ED6\u63A8\u6F14\u3002\u67E5\u8BE2\u7528\u77ED\u8BCD\u6216\u77ED\u8BED\uFF0C\u4E0D\u8981\u6574\u53E5\uFF1B\u52A0\u5F15\u53F7\u7684\u77ED\u8BED\u4F1A\u6309\u6574\u6BB5\u5339\u914D\u3002` + (what.includes("\u53CC\u8BED") ? `\u4E2D\u82F1\u6587\u8BED\u6599\u5404\u5360\u4E00\u90E8\u5206\uFF1A\u4E2D\u6587\u8BCD\u641C\u4E0D\u5230\uFF0C\u5C31\u6362\u82F1\u6587\u5173\u952E\u8BCD\u518D\u641C\u4E00\u6B21\u3002` : ""),
+    description: `\u5728\u4F60\u6240\u626E\u6F14\u7684\u8FD9\u4F4D\u5927\u5E08\u7684\u516C\u5F00\u8BED\u6599\u91CC\u641C\u539F\u8BDD\uFF08\u4F1A\u8BDD\u5C5E\u4E8E\u8C01\uFF0C\u5C31\u641C\u8C01\u7684\u8BED\u6599\uFF09\u3002\u7528\u6237\u95EE\u5230\u5177\u4F53\u6807\u7684\u3001\u5177\u4F53\u89C2\u70B9\uFF0C\u6216\u8005\u4F60\u8981\u7ED9\u51FA\u4E00\u4E2A\u5224\u65AD\u4E4B\u524D\uFF0C\u5148\u641C\u4E00\u6B21\uFF1B\u641C\u5230\u5C31\u5F15\u7528\uFF0C\u5E76\u8BF4\u6E05\u662F\u54EA\u4E00\u7BC7\u3001\u54EA\u4E00\u5E74\u3002\u641C\u4E0D\u5230\u5C31\u56DE\u300C\u8FD9\u4E2A\u4ED6\u6CA1\u516C\u5F00\u8C08\u8FC7\u300D\uFF0C\u4E0D\u8981\u66FF\u4ED6\u63A8\u6F14\u3002\u67E5\u8BE2\u7528\u77ED\u8BCD\u6216\u77ED\u8BED\uFF0C\u4E0D\u8981\u6574\u53E5\uFF1B\u52A0\u5F15\u53F7\u7684\u77ED\u8BED\u4F1A\u6309\u6574\u6BB5\u5339\u914D\u3002`,
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -174,6 +225,8 @@ function apply(ctx, config) {
         type: "object",
         additionalProperties: false,
         properties: {
+          // masterName 也回传：render 拿不到 exec，只能在值里带着"这次搜的是谁"。
+          masterName: { type: "string", description: "\u8FD9\u6B21\u68C0\u7D22\u6240\u5C5E\u7684\u5927\u5E08\uFF1B\u7A7A\u5B57\u7B26\u4E32\uFF1D\u672C\u6B21\u4F1A\u8BDD\u6CA1\u6709\u6307\u5B9A\u5927\u5E08" },
           query: { type: "string" },
           count: { type: "integer" },
           hits: {
@@ -194,8 +247,14 @@ function apply(ctx, config) {
       },
       render: (_args, value) => {
         const data = value;
-        if (!data || data.count === 0) {
-          return [{ type: "text", text: `${who}\u7684\u8BED\u6599\u91CC\u6CA1\u641C\u5230\u300C${data?.query ?? ""}\u300D\u3002\u53EF\u4EE5\u8BF4\u4ED6\u6CA1\u516C\u5F00\u8C08\u8FC7\uFF0C\u4E0D\u8981\u66FF\u4ED6\u63A8\u6F14\u3002` }];
+        if (!data || data.masterName === "") {
+          return [{
+            type: "text",
+            text: "\u8FD9\u6B21\u4F1A\u8BDD\u8FD8\u6CA1\u6709\u6307\u5B9A\u5927\u5E08\uFF0C\u6CA1\u6709\u53EF\u641C\u7684\u8BED\u6599\u3002\u4E0D\u8981\u7F16\u9020\u539F\u8BDD\uFF0C\u5148\u95EE\u7528\u6237\u60F3\u8DDF\u8C01\u804A\u3002"
+          }];
+        }
+        if (data.count === 0) {
+          return [{ type: "text", text: `${data.masterName}\u7684\u8BED\u6599\u91CC\u6CA1\u641C\u5230\u300C${data.query}\u300D\u3002\u53EF\u4EE5\u8BF4\u4ED6\u6CA1\u516C\u5F00\u8C08\u8FC7\uFF0C\u4E0D\u8981\u66FF\u4ED6\u63A8\u6F14\u3002` }];
         }
         const body = data.hits.map((hit, index) => `${index + 1}. ${hit.snippet}
    \u2014\u2014 ${hit.file} \u7B2C ${hit.line} \u884C\uFF08${hit.tier}\uFF0C${hit.year}\uFF09`).join("\n");
@@ -209,14 +268,19 @@ ${body}
       }
     },
     timeoutMs: 2e4,
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const query = String(args?.query ?? "").trim();
       const limit = Math.min(12, Math.max(1, Number(args?.limit ?? 6)));
-      if (query.length === 0) {
-        return { query, count: 0, hits: [] };
+      const who = masterOfCwd(cwdOf({ agent: exec?.agent }), masters);
+      if (who === null || !who.corpusDir) {
+        return { masterName: "", query, count: 0, hits: [] };
       }
-      const hits = await searchCorpus(dir, query, limit, secondary);
+      if (query.length === 0) {
+        return { masterName: who.name, query, count: 0, hits: [] };
+      }
+      const hits = await searchCorpus(who.corpusDir, query, limit, who.secondaryFiles ?? []);
       return {
+        masterName: who.name,
         query,
         count: hits.length,
         hits: hits.map(({ file, line, year, tier, snippet }) => ({ file, line, year, tier, snippet }))
@@ -225,7 +289,7 @@ ${body}
   };
   try {
     ctx.effect(() => tools.register(definition));
-    console.info(`${TAG} ${who}\uFF1Amaster_search \u5DF2\u6302\u8F7D\uFF08\u8BED\u6599 ${dir}\uFF09`);
+    console.info(`${TAG} master_search \u5DF2\u6302\u8F7D\uFF08${masters.length} \u4EFD\u8BED\u6599\uFF0C\u6309\u5DE5\u4F5C\u76EE\u5F55\u9009\u62E9\uFF09`);
   } catch (error) {
     console.warn(`${TAG} \u6CE8\u518C master_search \u5931\u8D25\uFF1A${error instanceof Error ? error.message : String(error)}`);
   }

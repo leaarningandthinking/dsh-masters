@@ -13,7 +13,8 @@ var __commonJS = (cb, mod) => function __require() {
 var require_manifest = __commonJS({
   "assets/manifest.json"(exports2, module2) {
     module2.exports = {
-      generatedAt: "2026-12-02T13:02:32.321Z",
+      generatedAt: "2026-12-02T13:31:32.982Z",
+      workspaceRoot: "Documents/\u5927\u5E08\u5BF9\u8BDD",
       masters: [
         {
           id: "buffett",
@@ -289,25 +290,43 @@ function ComposerLine(props) {
     h("div", { className: "ms-composer-line" })
   );
 }
-function resolvePreset(ctx, id) {
+var WORKSPACE_ROOT = MANIFEST && MANIFEST.workspaceRoot || "Documents/\u5927\u5E08\u5BF9\u8BDD";
+function hostHome(ctx) {
+  try {
+    var remote = typeof ctx.get === "function" ? ctx.get("remote") : ctx && ctx.remote;
+    var facts = remote && remote.$host;
+    var home = facts && facts.home;
+    return typeof home === "string" && home !== "" ? home : null;
+  } catch (error) {
+    return null;
+  }
+}
+function joinPath(base, name2) {
+  return String(base).replace(/[\\/]+$/, "") + "/" + name2;
+}
+function masterDir(home, id) {
+  return joinPath(joinPath(home, WORKSPACE_ROOT), id);
+}
+function hasMasterPreset(ctx) {
   return new Promise(function(resolve) {
     var remote = typeof ctx.get === "function" ? ctx.get("remote") : null;
     if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== "function") {
-      resolve({ preset: PRESET_PREFIX + id, proto: false });
+      resolve(false);
       return;
     }
-    Promise.resolve(remote.agentPresets.list()).then(function(roster) {
-      var presets = roster && roster.presets || [];
-      var hasMaster = presets.some(function(item) {
+    Promise.resolve(remote.agentPresets.list()).then(function(result) {
+      var payload = result && result.ok === true ? result.value : result;
+      var presets = payload && payload.presets || [];
+      resolve(presets.some(function(item) {
         return item && item.id === "master";
-      });
-      resolve({ preset: hasMaster ? "master" : PRESET_PREFIX + id, proto: hasMaster });
+      }));
     }, function() {
-      resolve({ preset: PRESET_PREFIX + id, proto: false });
+      resolve(false);
     });
   });
 }
 function openMaster(ctx, id) {
+  var master = BY_ID[id] || null;
   return new Promise(function(resolve) {
     try {
       var api = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
@@ -315,29 +334,78 @@ function openMaster(ctx, id) {
         resolve("\u5BBF\u4E3B\u6CA1\u6709\u66B4\u9732\u5DE5\u4F5C\u533A\u63A5\u53E3\uFF08uiWorkspace\uFF09\uFF0C\u8BF7\u5728\u684C\u9762\u5BA2\u6237\u7AEF\u91CC\u6253\u5F00\u8FD9\u4E2A\u9762\u677F");
         return;
       }
-      resolvePreset(ctx, id).then(function(target) {
-        var remote = typeof ctx.get === "function" ? ctx.get("remote") : null;
-        var reserved = null;
-        if (target.proto && remote && remote.mastersRoster && typeof remote.mastersRoster.pick === "function") {
-          try {
-            reserved = Promise.resolve(remote.mastersRoster.pick(id)).catch(function(error) {
-              console.warn("[masters] \u9884\u7EA6\u8EAB\u4EFD\u5931\u8D25\uFF1A", error && error.message ? error.message : error);
-            });
-          } catch (error) {
-            console.warn("[masters] \u9884\u7EA6\u8EAB\u4EFD\u629B\u9519\uFF1A", error && error.message ? error.message : error);
+      var workspaces = typeof ctx.get === "function" ? ctx.get("workspaces") : null;
+      if (!workspaces || typeof workspaces.create !== "function" || !workspaces.list) {
+        resolve("\u5BBF\u4E3B\u6CA1\u6709\u66B4\u9732\u5DE5\u4F5C\u533A\u670D\u52A1\uFF08workspaces\uFF09\uFF0C\u65E0\u6CD5\u4E3A\u5927\u5E08\u51C6\u5907\u76EE\u5F55");
+        return;
+      }
+      hasMasterPreset(ctx).then(function(ok) {
+        if (!ok) {
+          resolve("\u300C\u5927\u5E08\u300D\u6A21\u5F0F\u8FD8\u6CA1\u751F\u6548\u3002\u8BF7\u5B8C\u5168\u9000\u51FA\u5BA2\u6237\u7AEF\uFF08Cmd+Q\uFF09\u91CD\u542F\u4E00\u6B21\u518D\u8BD5\u3002");
+          return;
+        }
+        var home = hostHome(ctx);
+        if (!home) {
+          resolve("\u8BFB\u4E0D\u5230\u5BBF\u4E3B\u7684 home \u76EE\u5F55\uFF0C\u65E0\u6CD5\u5B9A\u4F4D\u5927\u5E08\u5DE5\u4F5C\u533A");
+          return;
+        }
+        var dir = masterDir(home, id);
+        var items = [];
+        try {
+          items = (workspaces.list.getSnapshot() || {}).items || [];
+        } catch (error) {
+          items = [];
+        }
+        var existing = null;
+        for (var index = 0; index < items.length; index += 1) {
+          if (items[index] && items[index].path === dir) {
+            existing = items[index];
+            break;
           }
         }
-        var go = function() {
-          var pending = api.startSession(void 0, { agentPreset: target.preset });
+        var ready;
+        if (existing) {
+          if (master && existing.title === id && typeof workspaces.rename === "function") {
+            try {
+              Promise.resolve(workspaces.rename(existing.workspaceId, "\u5927\u5E08-" + master.name)).catch(function() {
+              });
+            } catch (error) {
+            }
+          }
+          ready = Promise.resolve(existing.workspaceId);
+        } else {
+          ready = Promise.resolve(workspaces.create({ path: dir })).then(function(workspace) {
+            var workspaceId = workspace && workspace.workspaceId;
+            if (workspaceId && master && typeof workspaces.rename === "function") {
+              try {
+                Promise.resolve(workspaces.rename(workspaceId, "\u5927\u5E08-" + master.name)).catch(function() {
+                });
+              } catch (error) {
+              }
+            }
+            return workspaceId;
+          });
+        }
+        ready.then(function(workspaceId) {
+          if (!workspaceId) {
+            resolve("\u6CA1\u80FD\u51C6\u5907\u597D\u5927\u5E08\u5DE5\u4F5C\u533A\uFF1A" + dir);
+            return;
+          }
+          var pending = api.startSession(workspaceId, { agentPreset: "master" });
           if (pending && typeof pending.catch === "function") {
             pending.catch(function(error) {
               console.warn("[masters] \u5F00\u4F1A\u8BDD\u5931\u8D25\uFF1A", error && error.message ? error.message : error);
             });
           }
           resolve(null);
-        };
-        if (reserved) reserved.then(go, go);
-        else go();
+        }, function(error) {
+          var reason = error && error.message || String(error);
+          if (reason.indexOf("not a directory") !== -1 || reason.indexOf("ENOENT") !== -1) {
+            resolve("\u627E\u4E0D\u5230\u5927\u5E08\u5DE5\u4F5C\u76EE\u5F55 " + dir + "\uFF0C\u91CD\u542F\u5BA2\u6237\u7AEF\u4F1A\u81EA\u52A8\u91CD\u5EFA\u3002");
+            return;
+          }
+          resolve("\u51C6\u5907\u5927\u5E08\u5DE5\u4F5C\u533A\u5931\u8D25\uFF1A" + reason);
+        });
       }, function(error) {
         resolve(error && error.message || String(error));
       });

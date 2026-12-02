@@ -207,69 +207,164 @@ function ComposerLine(props) {
 
 /* ── 卡片墙 ─────────────────────────────────────────────────────────────── */
 
+/* ── 卡片 → 大师工作区 → 新会话 ─────────────────────────────────────────── */
+
 /**
- * 决定这次该进哪个 preset。
+ * 所有大师共用一个 preset（下拉里只有「大师」一行），谁是"这一轮的大师"
+ * 由会话的工作目录决定：每张卡片对应 ~/Documents/大师对话/<id>。
  *
- * 正式安装是一位大师一个 preset（master-buffett 这种）；原型装法只注册一个
- * master，身份靠 hosts 侧的预约簿传。探测方式很土但够稳：问一次 preset 名册，
- * 里面有 `master` 就走原型，没有就走原来的。探测失败按原来的走，宁可少一个
- * 功能，也不能让点卡片这件事整个失效。
+ * 工作区**懒创建**：只有第一次真的跟某位大师说话时才注册。这样侧栏里的
+ * 工作区数量 = 用户真正聊过的大师数，而不是大师总数——十几位大师也不会
+ * 让侧栏多出十几项。目录本身由宿主侧入口在启动时静默备好（工作区要求
+ * 目录已存在才能注册），用户看不见。
  */
-function resolvePreset(ctx, id) {
+var WORKSPACE_ROOT = (MANIFEST && MANIFEST.workspaceRoot) || 'Documents/大师对话'
+
+/** 宿主 home。拿不到就返回 null —— 没它拼不出工作区路径。 */
+function hostHome(ctx) {
+  try {
+    // 经 ctx.get 拿实例再读属性：$host 不是可注入的服务名（见 inject 处的说明）。
+    var remote = typeof ctx.get === 'function' ? ctx.get('remote') : (ctx && ctx.remote)
+    var facts = remote && remote.$host
+    var home = facts && facts.home
+    return typeof home === 'string' && home !== '' ? home : null
+  } catch (error) {
+    return null
+  }
+}
+
+function joinPath(base, name) {
+  return String(base).replace(/[\\/]+$/, '') + '/' + name
+}
+
+/** 这位大师的工作区目录，和 src/index.ts 里的算法一致。 */
+function masterDir(home, id) {
+  return joinPath(joinPath(home, WORKSPACE_ROOT), id)
+}
+
+/**
+ * 确认这一版装的是"一个 preset 承载所有大师"。
+ *
+ * 拿不到名册（旧宿主）或名册里没有 master，都说明运行中的还是旧代码——
+ * 这时点卡片只会进一个不存在的模式，不如直接告诉用户重启。
+ */
+function hasMasterPreset(ctx) {
   return new Promise(function (resolve) {
     var remote = typeof ctx.get === 'function' ? ctx.get('remote') : null
     if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== 'function') {
-      resolve({ preset: PRESET_PREFIX + id, proto: false })
+      resolve(false)
       return
     }
-    Promise.resolve(remote.agentPresets.list()).then(function (roster) {
-      var presets = (roster && roster.presets) || []
-      var hasMaster = presets.some(function (item) { return item && item.id === 'master' })
-      resolve({ preset: hasMaster ? 'master' : PRESET_PREFIX + id, proto: hasMaster })
+    Promise.resolve(remote.agentPresets.list()).then(function (result) {
+      // typert 的 Remote 调用回的是 Result 包装：{ ok: true, value } 或 { ok: false, error }。
+      // 直接读 result.presets 会永远是空 —— 这个坑踩过一次，两种形态都认一下。
+      var payload = result && result.ok === true ? result.value : result
+      var presets = (payload && payload.presets) || []
+      resolve(presets.some(function (item) { return item && item.id === 'master' }))
     }, function () {
-      resolve({ preset: PRESET_PREFIX + id, proto: false })
+      resolve(false)
     })
   })
 }
 
 function openMaster(ctx, id) {
+  var master = BY_ID[id] || null
   return new Promise(function (resolve) {
     try {
       // 不能直接读 ctx.uiWorkspace —— Cordis 的反射层会抛
-      // `cannot get property "uiWorkspace" without inject`；而把它写进 inject
-      // 又会让整包激活失败（服务在本插件的可见作用域之外）。
-      // ctx.get 是官方给的"绕过 inject 要求"的读取通道，取不到就返回 undefined。
+      // `cannot get property "uiWorkspace" without inject`。ctx.get 是官方给的
+      // "绕过 inject 要求"的读取通道，取不到就返回 undefined。
       var api = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null
       if (!api || typeof api.startSession !== 'function') {
         resolve('宿主没有暴露工作区接口（uiWorkspace），请在桌面客户端里打开这个面板')
         return
       }
-      resolvePreset(ctx, id).then(function (target) {
-        var remote = typeof ctx.get === 'function' ? ctx.get('remote') : null
-        // 原型：先把「这次是谁」写进预约簿，再开会话。两条都是同一条连接上的
-        // RPC，先后有序；persona 在首轮组装时才 claim，中间还隔着用户打字。
-        var reserved = null
-        if (target.proto && remote && remote.mastersRoster && typeof remote.mastersRoster.pick === 'function') {
-          try {
-            reserved = Promise.resolve(remote.mastersRoster.pick(id)).catch(function (error) {
-              console.warn('[masters] 预约身份失败：', error && error.message ? error.message : error)
-            })
-          } catch (error) {
-            console.warn('[masters] 预约身份抛错：', error && error.message ? error.message : error)
+      var workspaces = typeof ctx.get === 'function' ? ctx.get('workspaces') : null
+      if (!workspaces || typeof workspaces.create !== 'function' || !workspaces.list) {
+        resolve('宿主没有暴露工作区服务（workspaces），无法为大师准备目录')
+        return
+      }
+
+      hasMasterPreset(ctx).then(function (ok) {
+        if (!ok) {
+          resolve('「大师」模式还没生效。请完全退出客户端（Cmd+Q）重启一次再试。')
+          return
+        }
+        var home = hostHome(ctx)
+        if (!home) {
+          resolve('读不到宿主的 home 目录，无法定位大师工作区')
+          return
+        }
+        var dir = masterDir(home, id)
+
+        // 已经聊过这位大师：复用它，别再建一个同名工作区。
+        var items = []
+        try {
+          items = (workspaces.list.getSnapshot() || {}).items || []
+        } catch (error) {
+          items = []
+        }
+        var existing = null
+        for (var index = 0; index < items.length; index += 1) {
+          if (items[index] && items[index].path === dir) {
+            existing = items[index]
+            break
           }
         }
-        // 会话创建后无法换 preset（宿主为日志可重放而设计），所以卡片永远是"新对话"
-        var go = function () {
-          var pending = api.startSession(undefined, { agentPreset: target.preset })
+
+        var ready
+        if (existing) {
+          // 早先建的工作区标题可能还是目录末段（create 的 title 参数不生效那阵子建的）。
+          // 名字只在"还是 id"时才改，用户自己改过的标题不碰。
+          if (master && existing.title === id && typeof workspaces.rename === 'function') {
+            try {
+              Promise.resolve(workspaces.rename(existing.workspaceId, '大师-' + master.name)).catch(function () {})
+            } catch (error) {
+              /* 忽略：标题只是好看 */
+            }
+          }
+          ready = Promise.resolve(existing.workspaceId)
+        } else {
+          // create 在宿主侧是"已有就复用"，所以连点两次也不会建出两个。
+          // 注意只传 path：宿主 README 明说 `create(path, title?)` 的 title
+          // "no production caller"（gateway 的按名创建分支已删），传了也不生效，
+          // 默认标题会取目录末段（也就是 id）。所以标题在创建后单独 rename。
+          ready = Promise.resolve(workspaces.create({ path: dir })).then(function (workspace) {
+            var workspaceId = workspace && workspace.workspaceId
+            if (workspaceId && master && typeof workspaces.rename === 'function') {
+              // 改名失败不影响开会话：宁可侧栏显示 buffett，也不让用户点不动。
+              try {
+                Promise.resolve(workspaces.rename(workspaceId, '大师-' + master.name)).catch(function () {})
+              } catch (error) {
+                /* 忽略：标题只是好看，不是功能 */
+              }
+            }
+            return workspaceId
+          })
+        }
+
+        ready.then(function (workspaceId) {
+          if (!workspaceId) {
+            resolve('没能准备好大师工作区：' + dir)
+            return
+          }
+          // 会话创建后无法换 preset（宿主为日志可重放而设计），所以卡片永远是"新对话"。
+          var pending = api.startSession(workspaceId, { agentPreset: 'master' })
           if (pending && typeof pending.catch === 'function') {
             pending.catch(function (error) {
               console.warn('[masters] 开会话失败：', error && error.message ? error.message : error)
             })
           }
           resolve(null)
-        }
-        if (reserved) reserved.then(go, go)
-        else go()
+        }, function (error) {
+          var reason = (error && error.message) || String(error)
+          // 最常见的失败是目录不在了（用户手动删过）。给出能自己解决的说法。
+          if (reason.indexOf('not a directory') !== -1 || reason.indexOf('ENOENT') !== -1) {
+            resolve('找不到大师工作目录 ' + dir + '，重启客户端会自动重建。')
+            return
+          }
+          resolve('准备大师工作区失败：' + reason)
+        })
       }, function (error) {
         resolve((error && error.message) || String(error))
       })
@@ -393,6 +488,10 @@ var name = PANEL_ID
 // 后者是我们原型里的 host 服务，宿主的 typert remote 只暴露由 generator 生成
 // spec 的服务（typert.host.js / typert.remote-client.js），手写 marker 不在其列，
 // 点它会让整包停在 pending（客户端直接 Failed to load plugins）。
+// remote.agentPresets 是 typert 生成的服务名，可以点名注入。
+// $host 不是服务、只是 gateway 挂在 remote 上的一个属性，**不能**写进 inject ——
+// 写了整包会停在 `pending (waiting for service: remote.$host)` 白屏。
+// 所以它只能经 ctx.get('remote') 取到实例后再读属性（反射层不参与）。
 var inject = ['slots', 'uiWorkspace', 'remote', 'remote.agentPresets']
 
 function apply(ctx) {

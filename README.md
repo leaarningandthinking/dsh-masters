@@ -1,6 +1,8 @@
 # 与大师对话 · DSH 插件
 
-每位大师一个 **agent preset**。点一张卡片，就开一段和他本人的对话——人设常驻系统提示、他自己的语料可以搜原话、会话标题旁挂他的头像与配色。
+**一个 agent preset** 承载所有大师：点一张卡片，就开一段和他本人的对话——人设常驻系统提示、他自己的语料可以搜原话、会话标题旁挂他的头像与配色。
+
+谁是"这一轮的大师"由**会话的工作目录**决定（`~/Documents/大师对话/<id>`），不写进配置。所以模式下拉里永远只有一行「大师」，加十位大师也只多十张卡片，不多十行模式。
 
 现在三位：**巴菲特**（1957–2021 致股东信与股东会）、**超级鹿鼎公**（雪球 2014–2023）、**散户乙**（东方财富 2009–2020）。
 
@@ -10,10 +12,12 @@
 
 所以：
 
-- **身份归 preset**：`dsh-persona` 的常驻前缀决定他是谁，不靠"模型自己去加载 skill"
+- **身份归工作目录**：会话在 `大师对话/<id>` 里跑，人设、skill、语料三层都按这个目录选，三层判据一致就不会串
 - **对话归宿主**：一场对话就是一个普通会话，日志是唯一真相
 - **外观归客户端**：只在插槽里画，不改别人的 DOM
 - **我们只写生成器和皮肤**：加一位大师 = 一个目录 + 一条命令
+
+工作区是**懒创建**的：第一次点某位大师的卡片时才建，所以侧栏里只有你真正聊过的那几位。
 
 ## 装
 
@@ -77,7 +81,7 @@ dsh --profile masters-verify --port 3999 --no-open
 | 位置 | 是什么 |
 |---|---|
 | 卡片 | 印章式头像、一句话、代表语录、标签 |
-| 会话标题旁 | 他的头像与名字（只在 preset 是 `master-*` 时出现） |
+| 会话标题旁 | 他的头像与名字（只在 preset 是 `master` 时出现） |
 | 输入区下沿 | 一条他的颜色的细线 |
 
 **已开始的对话不能中途换人**——宿主为"历史可重放"而设计，会话记录的是创建时的组合。所以卡片永远是"新对话"，界面上也这么写。
@@ -107,9 +111,12 @@ masters/<id>/
 ```
 
 ```bash
-npm run gen     # 生成 assets/manifest.json 与 cordis.patch.yml
+npm run gen     # 生成 assets/manifest.json、assets/masters.json 与 cordis.patch.yml
 npm run build
 ```
+
+`assets/masters.json` 是 host 侧的运行时注册表（人设、语料、skill 的路径）。
+里面的路径一律相对包根——dist 是构建产物，写死绝对路径换台机器就全错。
 
 `cordis.patch.yml` 是生成物，手改会被覆盖。`master.json` 里 `persona.skeleton` 请用第二人称写（"你判断事情的顺序"），用第三人称会让模型跟着用第三人称转述自己。
 
@@ -124,20 +131,28 @@ npm run build
 
 ```
 masters/            每位大师一个目录（master.json + skill bundle）
-scripts/gen.mjs     master.json → manifest.json + cordis.patch.yml
-src/corpus.ts       master_search：语料检索（原话/提炼分层、目录行降权）
-client/index.cjs    卡片墙 + 会话皮肤
-assets/manifest.json 生成物，客户端构建时内联
-dist/               构建产物（corpus.js 给宿主，client.js 给浏览器）
+scripts/gen.mjs     master.json → manifest.json + masters.json + cordis.patch.yml
+src/shared.ts       「这一轮是谁」的唯一判据（cwd → 大师），三个插件共用
+src/persona.ts      人设：每轮组装时按 cwd 取 {{master_persona}}
+src/skills.ts       skill：provider.list({cwd}) 只投放这位大师那一份
+src/corpus.ts       master_search：按 cwd 只搜这位大师的语料（原话/提炼分层）
+src/index.ts        宿主入口：备好大师工作目录（工作区要求目录已存在）
+client/index.cjs    卡片墙 + 会话皮肤 + 点卡片时懒建工作区
+assets/masters.json 生成物，host 侧运行时注册表
+dist/               构建产物（index/persona/skills/corpus 给宿主，client.js 给浏览器）
 ```
 
-## 当前状态（M1 · 三位已就位）
+## 当前状态（M2 · 一个模式，三位大师）
 
 已验证：
 
-- 生成器产出三套一致的东西，`npm test` 50 项通过
+- 模式下拉只有一行「大师」；点不同卡片进同一个 preset，人设、skill、语料各自按工作目录切分
+- 两场会话的人设分别注入「你现在是巴菲特」「你现在是超级鹿鼎公」，且各只列出自己的 skill（三份 SKILL.md 的特征句交叉检索，互相 0 次）
+- 工作区懒创建：点过两位就只有两个，第三位点下去才出现第三个，标题「大师-散户乙」
 - `master_search` 在真实语料上可检索，带出处、分层、目录行降噪；巴菲特 12 MB 语料首次 98 ms、命中后 20 ms
-- `cordis.patch.yml` 组合进 profile 后三个 preset 全部出现，两人的语料路径求值正确
+- `npm test`：smoke（含语料检索）+ click 34 项 + preset 25 项全过
+
+已知遗留：`master-buffett` 这类旧 preset 已移除，之前建的大师会话打开会没有人设，删掉即可。
 - 客户端 bundle 已登记为 `__DSH_BOOT__.entries` 的一项（这一步曾整个缺失，见 docs §12）
 
 **未验证**（需要在客户端里看一眼）：

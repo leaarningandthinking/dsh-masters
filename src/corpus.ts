@@ -6,25 +6,22 @@
  * 只能搜；搜到的是原文，引用时带出处，说服力比"模仿语气"高一个数量级。
  *
  * 刻意做成 preset 内的子插件（`dsh-masters/corpus`），不是宿主级：
- * 普通会话不该看到这个工具。每个 master 的 preset 各挂一份，只指向自己的目录。
+ * 普通会话不该看到这个工具。
+ *
+ * 单一 preset 之后，这里不再只指向一位大师的目录：语料目录按**当前会话的 cwd**
+ * 决定（和 persona.ts、skills.ts 同一判据）。工具实例只有一个，搜谁由会话决定，
+ * 所以搜错人的可能性和人设认错人完全同步 —— 不会出现"自称巴菲特、搜鹿鼎公"。
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { cwdOf, loadRegistry, masterOfCwd } from './shared.js'
 
 export const name = 'masters-corpus'
 export const inject = ['tools']
 
 export interface Config {
-  /** master id，用于日志与错误信息 */
-  masterId: string
-  /** 展示名 */
-  masterName?: string
-  /** 语料目录（绝对路径，由 cordis.patch.yml 里的 !!js 解析） */
-  corpusDir: string
-  /** 语料是什么东西（股东信 / 论坛帖 / 访谈）。写进工具描述，避免模型找错地方 */
-  corpusLabel?: string
-  /** 相对 corpusDir 的路径：这些文件是别人写的解读，不能当"他说过" */
-  secondaryFiles?: string[]
+  /** host 侧运行时注册表（assets/masters.json）的绝对路径。 */
+  registry?: string
 }
 
 interface Hit {
@@ -237,12 +234,10 @@ export function apply(ctx: any, config: Config): void {
     return
   }
 
-  const dir = config?.corpusDir
-  const who = config?.masterName ?? config?.masterId ?? '这位大师'
-  const what = config?.corpusLabel ?? '公开语料（文章、专栏、实盘记录、论坛发言）'
-  const secondary = config?.secondaryFiles ?? []
-  if (!dir) {
-    console.warn(`${TAG} 缺少 corpusDir，master_search 不可用`)
+  const registry = loadRegistry(config?.registry, TAG)
+  const masters = registry?.masters ?? []
+  if (masters.length === 0) {
+    console.warn(`${TAG} 没有读到 masters 注册表，master_search 不可用`)
     return
   }
 
@@ -250,11 +245,10 @@ export function apply(ctx: any, config: Config): void {
     name: 'master_search',
     label: '搜他的原话',
     description:
-      `在${who}的${what}里搜原话。`
+      `在你所扮演的这位大师的公开语料里搜原话（会话属于谁，就搜谁的语料）。`
       + `用户问到具体标的、具体观点，或者你要给出一个判断之前，先搜一次；`
       + `搜到就引用，并说清是哪一篇、哪一年。搜不到就回「这个他没公开谈过」，不要替他推演。`
-      + `查询用短词或短语，不要整句；加引号的短语会按整段匹配。`
-      + (what.includes('双语') ? `中英文语料各占一部分：中文词搜不到，就换英文关键词再搜一次。` : ''),
+      + `查询用短词或短语，不要整句；加引号的短语会按整段匹配。`,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -269,6 +263,8 @@ export function apply(ctx: any, config: Config): void {
         type: 'object',
         additionalProperties: false,
         properties: {
+          // masterName 也回传：render 拿不到 exec，只能在值里带着"这次搜的是谁"。
+          masterName: { type: 'string', description: '这次检索所属的大师；空字符串＝本次会话没有指定大师' },
           query: { type: 'string' },
           count: { type: 'integer' },
           hits: {
@@ -288,9 +284,15 @@ export function apply(ctx: any, config: Config): void {
         },
       },
       render: (_args: Record<string, unknown>, value: unknown) => {
-        const data = value as { query: string; count: number; hits: Hit[] }
-        if (!data || data.count === 0) {
-          return [{ type: 'text' as const, text: `${who}的语料里没搜到「${data?.query ?? ''}」。可以说他没公开谈过，不要替他推演。` }]
+        const data = value as { masterName: string; query: string; count: number; hits: Hit[] }
+        if (!data || data.masterName === '') {
+          return [{
+            type: 'text' as const,
+            text: '这次会话还没有指定大师，没有可搜的语料。不要编造原话，先问用户想跟谁聊。',
+          }]
+        }
+        if (data.count === 0) {
+          return [{ type: 'text' as const, text: `${data.masterName}的语料里没搜到「${data.query}」。可以说他没公开谈过，不要替他推演。` }]
         }
         const body = data.hits
           .map((hit, index) => `${index + 1}. ${hit.snippet}\n   —— ${hit.file} 第 ${hit.line} 行（${hit.tier}，${hit.year}）`)
@@ -303,14 +305,21 @@ export function apply(ctx: any, config: Config): void {
       },
     },
     timeoutMs: 20000,
-    execute: async (args: Record<string, unknown>) => {
+    execute: async (args: Record<string, unknown>, exec?: { agent?: unknown }) => {
       const query = String(args?.query ?? '').trim()
       const limit = Math.min(12, Math.max(1, Number(args?.limit ?? 6)))
-      if (query.length === 0) {
-        return { query, count: 0, hits: [] }
+
+      // 搜谁由会话决定，和人设同一判据；认不出就如实说没有语料，不要瞎搜一气。
+      const who = masterOfCwd(cwdOf({ agent: exec?.agent }), masters)
+      if (who === null || !who.corpusDir) {
+        return { masterName: '', query, count: 0, hits: [] }
       }
-      const hits = await searchCorpus(dir, query, limit, secondary)
+      if (query.length === 0) {
+        return { masterName: who.name, query, count: 0, hits: [] }
+      }
+      const hits = await searchCorpus(who.corpusDir, query, limit, who.secondaryFiles ?? [])
       return {
+        masterName: who.name,
         query,
         count: hits.length,
         hits: hits.map(({ file, line, year, tier, snippet }) => ({ file, line, year, tier, snippet })),
@@ -320,7 +329,7 @@ export function apply(ctx: any, config: Config): void {
 
   try {
     ctx.effect(() => tools.register(definition))
-    console.info(`${TAG} ${who}：master_search 已挂载（语料 ${dir}）`)
+    console.info(`${TAG} master_search 已挂载（${masters.length} 份语料，按工作目录选择）`)
   } catch (error) {
     console.warn(`${TAG} 注册 master_search 失败：${error instanceof Error ? error.message : String(error)}`)
   }
