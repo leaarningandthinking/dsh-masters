@@ -17,9 +17,31 @@
 
 ## 装
 
-**客户端**：设置 → 插件 → 添加本地目录，选这个文件夹，重启客户端。左侧栏底部出现「与投资大师对话」。
+### 从 GitHub 装（推荐）
 
-**命令行**（开发时用）：
+仓库自带 `dist`，clone 下来就能用，不需要构建。
+
+```bash
+# 客户端：设置 → 插件 → 添加本地目录，选 clone 下来的文件夹，重启客户端
+git clone https://github.com/leaarningandthinking/dsh-masters ~/.dsh/plugins/dsh-masters
+```
+
+**命令行**：
+
+```bash
+dsh plugin --profile <profile> add github:leaarningandthinking/dsh-masters
+```
+
+> ⚠️ 本机实测：客户端内置的 pnpm 11.28.5 在 `nodeLinker: hoisted` 下有回归 bug，
+> 装任何包（连 `is-odd`）都报 `ERR_PNPM_EIO: [importPackage] No such file or directory`。
+> pnpm 10.x 同样中招，**pnpm 12 已修复**。撞上了就用：
+>
+> ```bash
+> cd ~/.dsh/profiles/<profile>
+> corepack pnpm install          # 走 pnpm 12
+> ```
+
+**命令行**（开发时用，指本地目录）：
 
 ```bash
 npm install && npm run build
