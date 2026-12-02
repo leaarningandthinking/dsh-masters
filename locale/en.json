@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Talk to masters",
+    "description": "One agent preset per investing master. Open a card and you are talking to them: the persona stays in the system prompt, their own corpus is searchable, and the session carries their avatar and accent color."
+  }
+}

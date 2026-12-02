@@ -1,0 +1,48 @@
+{
+  "name": "dsh-masters",
+  "version": "0.1.0",
+  "description": "与大师对话 · 每位大师一个 agent preset：点开卡片就是和他的一场对话，人设常驻、语料可搜、外观随人",
+  "type": "module",
+  "license": "MIT",
+  "icon": "./assets/icon.svg",
+  "exports": {
+    ".": "./dist/index.js",
+    "./corpus": "./dist/corpus.js",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./assets/icon.svg"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "locale",
+    "masters",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ],
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.0-rc.2 <0.3.0-0"
+  },
+  "scripts": {
+    "gen": "node scripts/gen.mjs",
+    "build": "node scripts/gen.mjs && node scripts/build.mjs",
+    "test": "node test/smoke.mjs && node test/click.mjs && node test/preset.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

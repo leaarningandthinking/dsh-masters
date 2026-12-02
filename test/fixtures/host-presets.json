@@ -1,0 +1,149 @@
+{
+  "minimal": [
+    {
+      "id": "persona",
+      "keys": [
+        "prefix",
+        "complete",
+        "includeRuntimeContext"
+      ],
+      "name": "@deepseek-ai/dsh-persona",
+      "hasConfig": true
+    },
+    {
+      "id": "tool-fs",
+      "keys": [
+        "read",
+        "readImage",
+        "write",
+        "edit"
+      ],
+      "name": "@deepseek-ai/dsh-tool-fs",
+      "hasConfig": true
+    }
+  ],
+  "standard": [
+    {
+      "id": "persona",
+      "keys": [
+        "prefix"
+      ],
+      "name": "@deepseek-ai/dsh-persona",
+      "hasConfig": true
+    },
+    {
+      "id": "agent-instructions",
+      "keys": [
+        "maxBytes"
+      ],
+      "name": "@deepseek-ai/dsh-agent-instructions",
+      "hasConfig": true
+    },
+    {
+      "id": "time-context",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-time-context"
+    },
+    {
+      "id": "tool-bash",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-bash"
+    },
+    {
+      "id": "tool-pwsh",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-pwsh"
+    },
+    {
+      "id": "tool-fs",
+      "keys": [
+        "applyPatch"
+      ],
+      "name": "@deepseek-ai/dsh-tool-fs",
+      "hasConfig": true
+    },
+    {
+      "id": "tool-fs-search",
+      "keys": [
+        "sampleOverCapGlobResults"
+      ],
+      "name": "@deepseek-ai/dsh-tool-fs-search",
+      "hasConfig": true
+    },
+    {
+      "id": "tool-jobs",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-jobs"
+    },
+    {
+      "id": "tool-schedule",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-schedule"
+    },
+    {
+      "id": "skill-filesystem",
+      "keys": [
+        "customSkillDirs"
+      ],
+      "name": "@deepseek-ai/dsh-skill-filesystem",
+      "hasConfig": true
+    },
+    {
+      "id": "tool-skill",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-skill"
+    },
+    {
+      "id": "command-goal",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-command-goal"
+    },
+    {
+      "id": "tool-goal",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-goal"
+    },
+    {
+      "id": "tool-ask-user",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-ask-user"
+    },
+    {
+      "id": "tool-todo",
+      "keys": [
+        "allowParallelInProgress"
+      ],
+      "name": "@deepseek-ai/dsh-tool-todo",
+      "hasConfig": true
+    },
+    {
+      "id": "tool-web",
+      "keys": [
+        "fetch",
+        "searchTimeoutMs"
+      ],
+      "name": "@deepseek-ai/dsh-tool-web",
+      "hasConfig": true
+    },
+    {
+      "id": "present",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-present"
+    },
+    {
+      "id": "tool-office",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-tool-office"
+    },
+    {
+      "id": "tool-plugin-manager",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-plugin-manager/tools"
+    },
+    {
+      "id": "tool-plugin-market",
+      "keys": [],
+      "name": "@deepseek-ai/dsh-plugin-market/tools"
+    }
+  ]
+}

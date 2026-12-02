@@ -1,0 +1,130 @@
+# 与大师对话 · DSH 插件
+
+每位大师一个 **agent preset**。点一张卡片，就开一段和他本人的对话——人设常驻系统提示、他自己的语料可以搜原话、会话标题旁挂他的头像与配色。
+
+现在三位：**巴菲特**（1957–2021 致股东信与股东会）、**超级鹿鼎公**（雪球 2014–2023）、**散户乙**（东方财富 2009–2020）。
+
+## 为什么是 preset，不是面板
+
+自建一个聊天面板当然更自由，但会同时丢掉会话分支、上下文压缩、工具审批、附件、历史检索——而这个项目真正值钱的部分恰恰是"上次那段对话还在"。
+
+所以：
+
+- **身份归 preset**：`dsh-persona` 的常驻前缀决定他是谁，不靠"模型自己去加载 skill"
+- **对话归宿主**：一场对话就是一个普通会话，日志是唯一真相
+- **外观归客户端**：只在插槽里画，不改别人的 DOM
+- **我们只写生成器和皮肤**：加一位大师 = 一个目录 + 一条命令
+
+## 装
+
+**客户端**：设置 → 插件 → 添加本地目录，选这个文件夹，重启客户端。左侧栏底部出现「与投资大师对话」。
+
+**命令行**（开发时用）：
+
+```bash
+npm install && npm run build
+dsh plugin --profile <profile> add /path/to/与投资大师对话
+```
+
+`desktop` 这个 profile 由客户端独占，命令行会被拒绝。要手动装进 desktop，做三步（改完重启客户端）：
+
+```bash
+cd ~/.dsh/profiles/desktop
+# 1) package.json：dependencies 加 "dsh-masters": "file:/Users/lvy/编程/与投资大师对话"
+#    dsh.profile.bundles 末尾加 "dsh-masters"
+# 2) 只用官方 pnpm 更新 lock（本机 pnpm 版本比客户端低，会要求清空 node_modules）
+node "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs" \
+  install --lockfile-only --no-frozen-lockfile
+# 3) 软链代替装包：改 dist 立即生效，不必重装
+ln -sfn "/Users/lvy/编程/与投资大师对话" node_modules/dsh-masters
+```
+
+**验证通道**（不重启客户端也能看前端）：
+
+```bash
+dsh --profile masters-verify --port 3999 --no-open
+```
+
+`masters-verify` 是一个只含 `dsh-base + dsh-web-app + dsh-masters` 的迷你 profile，和 `huashan-verify` 一个路数。要重建就照 `~/.dsh/profiles/huashan-verify` 抄一份，把包名换成 `dsh-masters`。
+
+
+## 用
+
+点卡片 → 开一段新对话。三位一体的观感：
+
+| 位置 | 是什么 |
+|---|---|
+| 卡片 | 印章式头像、一句话、代表语录、标签 |
+| 会话标题旁 | 他的头像与名字（只在 preset 是 `master-*` 时出现） |
+| 输入区下沿 | 一条他的颜色的细线 |
+
+**已开始的对话不能中途换人**——宿主为"历史可重放"而设计，会话记录的是创建时的组合。所以卡片永远是"新对话"，界面上也这么写。
+
+## 他会怎么回答
+
+三件事写进了常驻人设：
+
+1. **先问，再断**。第一个动作通常是反问：几成仓、为什么拿着、跌一半扛不扛得住。
+2. **可以不同意，但不给操作**。有立场、有判断，不下"建议买入/减仓"这类指令。
+3. **不懂就说看不懂**。超出能力圈必须先拒——这是"被说服"而不是"要结论"的产品前提。
+
+谈具体观点前，他会先调 `master_search` 在自己的语料里搜原话：
+
+- 搜到标「原话」的（`sources/` 下他自己写的）→ 可以直接引用，说清哪一篇、哪一年
+- 搜到标「提炼」的（`research/` 下对他的概括）→ 只能说"大意是"
+- 搜不到 → "这个我没公开谈过"，不替他推演
+
+语料 0.8–12 MB，永远不进 prompt，只被搜（首次读盘后按 mtime + size 缓存在进程里，第二次搜索 20 ms 上下）。
+
+## 加一位大师
+
+```
+masters/<id>/
+  master.json          身份、色彩、卡片文案、人设骨架、开场白、建议提问
+  <id>/SKILL.md        技能正文（references/ 放在旁边，按需读）
+```
+
+```bash
+npm run gen     # 生成 assets/manifest.json 与 cordis.patch.yml
+npm run build
+```
+
+`cordis.patch.yml` 是生成物，手改会被覆盖。`master.json` 里 `persona.skeleton` 请用第二人称写（"你判断事情的顺序"），用第三人称会让模型跟着用第三人称转述自己。
+
+还有两个可选字段，专门对付"语料长得不像一个人的发言"：
+
+| 字段 | 作用 |
+|---|---|
+| `corpusLabel` | 告诉模型这份语料是什么。鹿鼎公是论坛帖，巴菲特是股东信 + 股东会问答——不写清楚，模型会去"论坛发言"里找一封 1977 年的信 |
+| `corpusSecondary` | 混在 `sources/` 里、但其实是**别人写的**解读（如 Hagstrom《巴菲特之路》），点名降级为「提炼」。不点名就会被当原话引出去 |
+
+## 目录
+
+```
+masters/            每位大师一个目录（master.json + skill bundle）
+scripts/gen.mjs     master.json → manifest.json + cordis.patch.yml
+src/corpus.ts       master_search：语料检索（原话/提炼分层、目录行降权）
+client/index.cjs    卡片墙 + 会话皮肤
+assets/manifest.json 生成物，客户端构建时内联
+dist/               构建产物（corpus.js 给宿主，client.js 给浏览器）
+```
+
+## 当前状态（M1 · 三位已就位）
+
+已验证：
+
+- 生成器产出三套一致的东西，`npm test` 50 项通过
+- `master_search` 在真实语料上可检索，带出处、分层、目录行降噪；巴菲特 12 MB 语料首次 98 ms、命中后 20 ms
+- `cordis.patch.yml` 组合进 profile 后三个 preset 全部出现，两人的语料路径求值正确
+- 客户端 bundle 已登记为 `__DSH_BOOT__.entries` 的一项（这一步曾整个缺失，见 docs §12）
+
+**未验证**（需要在客户端里看一眼）：
+
+- 卡片点击能否开出会话（`uiWorkspace.startSession` 的 preset 参数）
+- 会话标题旁的头像是否渲染（依赖 `conversation.session.header.lineage` 的 props 形状）
+- preset 内的 skill 是否只在自己那一层（用 `cordis_inspect_query` 查）
+- 深色模式下卡片与会话皮肤
+
+## 许可
+
+MIT
