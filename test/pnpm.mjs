@@ -23,8 +23,11 @@ const real = join(homedir(), '.local/share/dsh-pnpm12/node_modules/pnpm')
 console.log('\npnpm 选择')
 
 const preferred = preferredPnpm({ command: '/x/pnpm.mjs', env: { PATH: '/app/bin:/usr/bin', ELECTRON_RUN_AS_NODE: '1' } })
-check('找得到 pnpm 12', preferred !== undefined, `预期存在 ${real}`)
-if (preferred) {
+// 这台机器没备 pnpm 12 不算失败——那是安装动作，不是代码正确性。真装了才校验细节。
+if (preferred === undefined) {
+  console.log(`  ○ 本机没有 pnpm 12（${real} 不存在），跳过选择校验`)
+  console.log('    备一份：npm install --prefix ~/.local/share/dsh-pnpm12 pnpm@12')
+} else {
   check('主版本够新', Number(preferred.version.split('.')[0]) >= 12, preferred.version)
   check('入口是 pnpm.mjs', preferred.entry.endsWith('bin/pnpm.mjs'), preferred.entry)
   check('命令行仍是 execPath + pnpm.mjs',
@@ -56,9 +59,14 @@ console.log('\n改写 profileContext')
 const injected = { command: '/app/electron', args: ['--expose-internals', '/app/pnpm.mjs'], env: { PATH: '/app/bin' } }
 const profile = { name: 'desktop', packageManager: injected }
 const version = switchHostPnpm(profile)
-check('返回切换后的版本', typeof version === 'string' && Number(version.split('.')[0]) >= 12, String(version))
-check('命令已指向 pnpm 12', profile.packageManager.args.includes(preferred.entry), JSON.stringify(profile.packageManager.args))
-check('原对象被就地替换（插件管理器读的是同一个引用）', profile.packageManager !== injected)
+if (preferred === undefined) {
+  console.log('  ○ 没有可用的 pnpm 12，跳过改写校验（没装就不该改，见下一条）')
+  check('装不到 pnpm 12 时保持原样', profile.packageManager === injected)
+} else {
+  check('返回切换后的版本', typeof version === 'string' && Number(version.split('.')[0]) >= 12, String(version))
+  check('命令已指向 pnpm 12', profile.packageManager.args.includes(preferred.entry), JSON.stringify(profile.packageManager.args))
+  check('原对象被就地替换（插件管理器读的是同一个引用）', profile.packageManager !== injected)
+}
 
 // 纯命令行 profile 没有注入项：这时该听它自己的 pnpmCommand / PATH，不能被我们抢走。
 const plain = { name: 'web' }
