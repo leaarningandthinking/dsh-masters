@@ -36,6 +36,26 @@ git clone https://github.com/leaarningandthinking/dsh-masters ~/.dsh/plugins/dsh
 dsh plugin --profile <profile> add github:leaarningandthinking/dsh-masters
 ```
 
+### 从 npm 装
+
+```bash
+dsh plugin --profile <profile> add dsh-masters
+```
+
+包名 `dsh-masters`，已含 `dist` 与 `masters/` 语料，装完即用。
+
+> ⚠️ 从 npm / GitHub 装走到的是**同一条 pnpm 路径**，所以下面那段 pnpm 12 的问题
+> 同样适用。区别是：本插件换 pnpm 的逻辑要等它自己跑起来才生效，装它自己这一次
+> 还没生效，得手动把 pnpm 12 放到 PATH 前面：
+>
+> ```bash
+> npm install --prefix ~/.local/share/dsh-pnpm12 pnpm@12
+> PATH="$HOME/.local/share/dsh-pnpm12/node_modules/.bin:$PATH" \
+>   dsh plugin --profile <profile> add dsh-masters
+> ```
+>
+> 装好后重启客户端，之后的安装就由插件接管了。
+
 > ⚠️ 本机实测：客户端内置的 pnpm 11.28.5 在 `nodeLinker: hoisted` 下有回归 bug，
 > 装任何包（连 `is-odd`）都报 `ERR_PNPM_EIO: [importPackage] No such file or directory`。
 > pnpm 10.x 同样中招，**pnpm 12 已修复**。

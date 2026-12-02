@@ -5,6 +5,25 @@
   "type": "module",
   "license": "MIT",
   "icon": "./assets/icon.svg",
+  "author": "leaarningandthinking",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "agent-preset",
+    "buffett",
+    "investing"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leaarningandthinking/dsh-masters.git"
+  },
+  "homepage": "https://github.com/leaarningandthinking/dsh-masters#readme",
+  "bugs": {
+    "url": "https://github.com/leaarningandthinking/dsh-masters/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": "./dist/index.js",
     "./pnpm": "./dist/pnpm.js",
