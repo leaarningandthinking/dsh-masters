@@ -355,7 +355,7 @@ dsh --profile headless --patch /tmp/masters-buffett.yml --json "你投资 IBM �
 | 6 | 分析贵州茅台 | research.md | skill×2 + **Read research.md** + bash | **读到**，七问结构完整 |
 | 7 | 你受谁影响最大 | 06-timeline | 1×search，**没调 skill** | 漏读 + 未激活；06 里**没有师承**（路线断） |
 | 8 | 所有者收益怎么算 | research.md | skill + 2×search | 漏读；四行公式答对，但那是先验，无出处 |
-| 9 | 这句话出自哪封信 | evidence.md | 2×search + grep + search | 漏读；**年份答错**（2004 说成 1986） |
+| 9 | 这句话出自哪封信 | evidence.md | 2×search + grep + search | 漏读；**年份答错**（把两封信混成一封，见 10.2） |
 | 10 | 你和芒格最大的分歧 | 06 + limits | 3×search，**没调 skill** | 漏读；**编造**「股东会上有人问过我」（语料无） |
 
 **漏读率 8/10 = 80%**，远超 20% 阈值。
@@ -372,10 +372,12 @@ dsh --profile headless --patch /tmp/masters-buffett.yml --json "你投资 IBM �
 这些是**模型自己判断要不要读**的条件，而它判断"不需要"。所以问题不在分片，在触发语太软。
 
 **发现三：两道题暴露的不是漏读，是错。**
-- 第 9 题：`亢奋与成本是他们的敌人…在别人贪婪时恐惧` 是 **2004 年信**的译法
-  （英文原文在 `letters-2001-2021-en.clean.txt:L3137`；1986 年信里是另一句
-  `be fearful when others are greedy`，`letters-1957-1990-en.clean.txt:L18787`）。
-  模型没查证就给了 1986。这正是"引用错了比不引用更糟"的实例。
+- 第 9 题：`亢奋与成本是他们的敌人…在别人贪婪时恐惧` 这句中文在
+  `letters-zh-4th-edition.clean.txt:L1963`，对应的英文在 `letters-2001-2021-en.clean.txt:L3137`
+  （那一批信，正文里提到"2004 年之前只有一年"）；而 **1986 年信里是措辞不同的另一句**
+  `we simply attempt to be fearful when others are greedy…`（`letters-1957-1990-en.clean.txt:L18787`）。
+  模型把两处混成一处，直接答 1986，且没有任何查证动作。
+  这正是"引用错了比不引用更糟"的实例——它连 grep 都没做就定了年份。
 - 第 10 题：语料里 `烟蒂` 只出现在 `research/*.md`（我们的笔记），`sources/` 里一次都没有。
   模型说"股东会问答里确实有人问过我"，是把笔记当成了史料。
 
