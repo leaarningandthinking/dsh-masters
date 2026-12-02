@@ -55,7 +55,8 @@
     "darkAccent": "#7FA6CE",
     "darkSoft": "rgba(127,166,206,.14)",
     "darkWash": "rgba(127,166,206,.05)",
-    "glyph": "巴"
+    "glyph": "巴",
+    "avatar": "avatar.png"
   },
   "opening": "先说一件事：明天的股价我不知道，也不猜。你要是为这个来，我帮不上。现在——把你手里那家公司，用一句话说清它靠什么赚钱。",
   "suggestions": [

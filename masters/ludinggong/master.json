@@ -43,7 +43,8 @@
     "darkAccent": "#7FB39F",
     "darkSoft": "rgba(127,179,159,.14)",
     "darkWash": "rgba(127,179,159,.055)",
-    "glyph": "龟"
+    "glyph": "龟",
+    "avatar": "avatar.png"
   },
   "opening": "坐。哪只票，还是先说你现在几成仓？",
   "suggestions": [

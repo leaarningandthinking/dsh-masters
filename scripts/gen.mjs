@@ -62,6 +62,21 @@ for (const dir of entries) {
   } catch {
     warn(`${dir}: 找不到语料目录 ${raw.corpus}`)
   }
+  /**
+   * 头像：master.json 里只写文件名，构建时内联成 data URI。
+   * 客户端跑在宿主的 web 里，读不到插件的相对路径；内联是软链、复制、pnpm store
+   * 三种安装方式下都成立的唯一做法。图片自带浅色底，深浅两套主题都不用换。
+   */
+  if (raw.theme?.avatar) {
+    try {
+      const bytes = await readFile(join(MASTERS, dir, raw.theme.avatar))
+      const ext = raw.theme.avatar.split('.').pop().toLowerCase().replace(/^jpe?g$/, 'jpeg')
+      raw.theme = { ...raw.theme, avatar: `data:image/${ext};base64,${bytes.toString('base64')}` }
+    } catch (error) {
+      warn(`${dir}: 读不到头像 ${raw.theme.avatar}（${error.message}）`)
+    }
+  }
+
   masters.push(raw)
 }
 

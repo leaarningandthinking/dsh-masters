@@ -37,6 +37,17 @@ check(
 check('卡片数与注册表一致', manifest.masters.length === runtime.masters.length,
   `manifest ${manifest.masters.length} / registry ${runtime.masters.length}`)
 
+// 头像是构建时内联的 data URI：客户端跑在宿主的 web 里，读不到插件的相对路径。
+// 只写文件名不内联，卡片上就是一张裂图——这条断言专门拦"构建成功但视觉坏掉"。
+console.log('\n每位大师都有头像')
+for (const master of manifest.masters) {
+  const avatar = master.theme?.avatar ?? ''
+  check(`${master.id} 头像是内联 PNG`, avatar.startsWith('data:image/png;base64,'), avatar.slice(0, 40))
+  check(`${master.id} 保留字标兜底`, typeof master.theme?.glyph === 'string' && master.theme.glyph.length > 0)
+}
+const avatarSizes = manifest.masters.map(item => (item.theme?.avatar ?? '').length)
+check('头像体积没失控（单张 base64 < 80KB）', avatarSizes.every(size => size < 80000), avatarSizes.join(','))
+
 for (const master of manifest.masters) {
   const entry = runtime.masters.find(item => item.id === master.id)
   check(`${master.name} 在注册表里`, entry !== undefined)

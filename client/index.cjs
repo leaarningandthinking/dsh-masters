@@ -84,8 +84,9 @@ var CSS = themeCss() + `
   display:flex;align-items:center;justify-content:center;
   font-size:22px;line-height:1;font-weight:500;
   color:var(--ms-accent);background:var(--ms-soft);
-  border:1px solid transparent;
+  border:1px solid transparent;overflow:hidden;
 }
+.ms-ava img,.ms-badge-ava img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .ms-card:hover .ms-ava{border-color:var(--ms-accent)}
 .ms-name{font-size:15px;font-weight:500;margin:0 0 2px;color:var(--dsw-alias-label-primary,#14161A)}
 .ms-title{font-size:12px;color:var(--ms-accent);margin:0;letter-spacing:.02em}
@@ -122,7 +123,7 @@ body[data-ds-dark-theme] .ms-err{color:#F09C90;background:rgba(214,96,80,.16)}
 .ms-badge{display:inline-flex;align-items:center;gap:6px;margin-left:8px;vertical-align:middle}
 .ms-badge-ava{
   width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;
-  font-size:11px;line-height:1;color:var(--ms-accent);background:var(--ms-soft);
+  font-size:11px;line-height:1;color:var(--ms-accent);background:var(--ms-soft);overflow:hidden;
 }
 .ms-badge-name{font-size:12px;color:var(--ms-accent);letter-spacing:.02em}
 
@@ -190,7 +191,9 @@ function Lineage(props) {
   var fallback = props && props.fallback !== undefined ? props.fallback : null
   if (!master) return fallback
   return h('span', { className: 'ms-scope ms-badge', 'data-master': master.id },
-    h('span', { className: 'ms-badge-ava' }, master.theme.glyph),
+    h('span', { className: 'ms-badge-ava' }, master.theme.avatar
+      ? h('img', { src: master.theme.avatar, alt: '' })
+      : master.theme.glyph),
     h('span', { className: 'ms-badge-name' }, master.name),
   )
 }
@@ -385,7 +388,9 @@ function Card(props) {
     title: '开一段和' + master.name + '的新对话',
   },
     h('div', { className: 'ms-row' },
-      h('div', { className: 'ms-ava' }, master.theme.glyph),
+      h('div', { className: 'ms-ava' }, master.theme.avatar
+        ? h('img', { src: master.theme.avatar, alt: master.name })
+        : master.theme.glyph),
       h('div', { style: { minWidth: 0 } },
         h('p', { className: 'ms-name' }, master.name),
         h('p', { className: 'ms-title' }, master.title || ''),

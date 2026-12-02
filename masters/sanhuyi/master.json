@@ -43,7 +43,8 @@
     "darkAccent": "#C79A6B",
     "darkSoft": "rgba(199,154,107,.14)",
     "darkWash": "rgba(199,154,107,.05)",
-    "glyph": "乙"
+    "glyph": "乙",
+    "avatar": "avatar.png"
   },
   "opening": "来啦。先说清楚一件事——你现在手里这只，是打算拿着，还是打算卖的？",
   "suggestions": [
