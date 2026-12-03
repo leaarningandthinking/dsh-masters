@@ -21,12 +21,18 @@
 
 ## 装
 
+> ⚠️ **装完必须 `⌘Q` 退出客户端、再打开一次。**
+> 插件要在启动时被宿主加载，左侧栏的「与投资大师对话」才会登记出来。
+> 点红叉、`⌘W`、关窗口都**不算**退出——进程还活着，等于没重启，侧栏就是空的。
+> 安装完成页会写一行「restart DSH to load it」，那不是在客套。
+> 这一步是 DSH 插件的通用行为：只要插件带 host 入口，就必须重启加载（`restartReason: host-module`）。
+
 ### 从 GitHub 装（推荐）
 
 仓库自带 `dist`，clone 下来就能用，不需要构建。
 
 ```bash
-# 客户端：设置 → 插件 → 添加本地目录，选 clone 下来的文件夹，重启客户端
+# 客户端：设置 → 插件 → 添加本地目录，选 clone 下来的文件夹，然后 ⌘Q 退出重开
 git clone https://github.com/leaarningandthinking/dsh-masters ~/.dsh/plugins/dsh-masters
 ```
 
@@ -39,10 +45,10 @@ dsh plugin --profile <profile> add github:leaarningandthinking/dsh-masters
 ### 从 npm 装
 
 ```bash
-dsh plugin --profile <profile> add dsh-masters@0.3.0
+dsh plugin --profile <profile> add dsh-masters@0.4.0
 ```
 
-包名 `dsh-masters`，已含 `dist` 与 `masters/` 语料，装完即用。
+包名 `dsh-masters`，已含 `dist` 与 `masters/` 语料。装完 `⌘Q` 退出客户端再打开，侧栏才会出现入口。
 
 > 首次发布后 registry 里会留一个 `0.0.0-stage` 占位版本（npm 给新包建的容器，内容是空的），
 > 所以**建议带上版本号**：不带版本的 `add dsh-masters` 一旦命中本地旧缓存，可能装到那个空占位。
