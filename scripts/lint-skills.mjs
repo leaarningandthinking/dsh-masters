@@ -17,6 +17,8 @@
  *      （语料换了版本、行号错位，引出去就是当场露馅）。
  *   7. description ≤ 300 字符 —— 它是 skill 目录里那一行，**每轮都在**。
  *   8. 人设前缀 ≤ 3100 字节 —— 同上，而且它比 description 更贵。
+ *   9. 核心术语必须在语料里搜得到 —— 中文短语是字面匹配的，SKILL.md 里叫
+ *      「成交量」而译本里叫「交易量」，用户一问就是 0 命中，模型只能编。
  *
  * 7、8 看着像审美问题，其实是上一轮 A1/A2 的成果固化：不加闸门，
  * 下次加第六位大师、或者给某位补几句语气说明，就会悄悄涨回去。
@@ -30,12 +32,37 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MAX_MAIN_BYTES = 34 * 1024
+/** corpus.ts 是否把 playbook 排除在检索之外（规则 4 的第二种合法形态依赖它）。 */
+const SKIP_PLAYBOOK = await readFile(join(ROOT, 'src/corpus.ts'), 'utf8')
+  .then(text => /SKIP_DIRS\s*=\s*new Set\(\[[^\]]*'playbook'/.test(text))
+  .catch(() => false)
 const MAX_DESCRIPTION_CHARS = 300
 const MAX_PREFIX_BYTES = 3100
 const QUIET = process.argv.includes('--quiet')
 
+/**
+ * 核心术语 → 候选检索词的映射。
+ *
+ * 每一项是一个"词组"，任一个命中即通过。左起第一个是 SKILL.md 里说的话，
+ * 后面的备选是"语料里的实际译法"（中译本之间差异极大：交易量/成交量、
+ * 多元思维模型/格栅、摆正/摆正位置）。
+ *
+ * 为什么必须 hardcode：从标题里抽词会把"先问前提，再谈技巧"这种句子抽进来，
+ * 逐条人工判断成本比维护这张表高。加第六位大师时补一行即可。
+ */
+const TERMS = {
+  巴菲特: [['能力圈'], ['护城河'], ['市场先生'], ['所有者收益'], ['一美元'], ['浮存金'], ['透视盈余'], ['安全边际']],
+  超级鹿鼎公: [['四段式'], ['网格'], ['现金流'], ['风险敞口'], ['适合自己', '模式自洽']],
+  芒格: [['多元思维模型', '格栅'], ['反过来想'], ['太难', '三个筐'], ['激励'], ['误判心理学']],
+  墨菲: [['趋势'], ['支撑'], ['阻挡'], ['交易量', '成交量'], ['相互验证', '跨市场']],
+  散户乙: [['定性'], ['投机'], ['确定性'], ['摆正', '摆正位置']],
+}
+
+const corpusApi = await import(join(ROOT, 'dist/corpus.js')).catch(() => null)
+
 const problems = []
 const rows = []
+const termRows = []
 
 function fail(master, message) {
   problems.push(`${master}: ${message}`)
@@ -175,9 +202,29 @@ for (const master of registry.masters) {
     if (!referenced.has(name)) fail(master.name, `playbook/${name} 没有被主文件提到（孤儿分片）`)
   }
 
-  // 4. playbook 不得落在 references 下
-  if (existsSync(join(corpusDir ?? '', 'playbook'))) {
-    fail(master.name, 'playbook 落在 references/ 里了，会污染 master_search 的 tier 判定')
+  // 4. playbook 不能被 master_search 扫到。
+  //    两种合法形态：躺在 corpusDir 之外（buffett），或 corpusDir 指到 skill 根
+  //    但 corpus.ts 的 SKIP_DIRS 已排除它（munger——为了让 sources/ 判成原话）。
+  if (existsSync(join(corpusDir ?? '', 'playbook')) && !SKIP_PLAYBOOK) {
+    fail(master.name, 'playbook 落在 corpusDir 里且未被排除，会污染 master_search 的 tier 判定')
+  }
+
+  // 9. 术语可用性：SKILL.md 用的词，语料里搜得到吗
+  const termGroups = TERMS[master.name]
+  if (termGroups && corpusApi && corpusDir) {
+    const dead = []
+    for (const group of termGroups) {
+      let hit = 0
+      for (const word of group) {
+        const found = await corpusApi.searchCorpus(corpusDir, word, 1, master.secondaryFiles ?? [])
+        if (found.length > 0) { hit = found.length; break }
+      }
+      if (hit === 0) dead.push(group.join(' / '))
+    }
+    termRows.push({ name: master.name, total: termGroups.length, dead })
+    if (dead.length > 0) {
+      fail(master.name, `术语在语料里 0 命中：${dead.join('；')}——请换成语料里的实际译法，或在「检索用词」表里注明替代词`)
+    }
   }
 
   // 5. 每个模型必须有「一句话」
@@ -218,6 +265,17 @@ if (!QUIET) {
   for (const row of rows) {
     const fixed = Math.round((row.prefixBytes + row.descBytes) / 4.42)
     console.log(`  ${row.name.padEnd(4, '　')} prefix ${String(row.prefixBytes).padStart(4)}B  desc ${String(row.descChars).padStart(3)} 字符/${String(row.descBytes).padStart(4)}B  ≈${String(fixed).padStart(3)} tokens/轮`)
+  }
+
+  // 术语这一栏不常看，但它一旦变红就等于"用户问这个词，搜出来是空的"。
+  if (termRows.length > 0) {
+    console.log('\n术语可用性（核心术语在语料里的命中）')
+    for (const row of termRows) {
+      const ok = row.total - row.dead.length
+      const mark = row.dead.length === 0 ? '✓' : '✗'
+      const tail = row.dead.length === 0 ? '' : `  0 命中：${row.dead.join('；')}`
+      console.log(`  ${mark} ${row.name.padEnd(4, '　')} ${ok}/${row.total}${tail}`)
+    }
   }
 }
 

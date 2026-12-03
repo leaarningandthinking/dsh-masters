@@ -39,7 +39,14 @@ interface Hit {
 const TAG = '[masters/corpus]'
 const MAX_FILE_BYTES = 12 * 1024 * 1024
 const MAX_FILES = 400
-const SKIP_DIRS = new Set(['node_modules', '.git', '.DS_Store'])
+/**
+ * 这些目录不进检索：
+ * - `playbook/` 是 SKILL.md 的按需分片，不是语料。它的内容就是语料的摘录与整理，
+ *   搜到只会把同一个句子重复喂给模型一遍，还把 tier 搅混。
+ *   平时它躺在 corpusDir 之外（如 buffett），但 corpusDir 指到 skill 根目录时
+ *   （如 munger，为了让 `sources/` 被判原话）就会撞进来。
+ */
+const SKIP_DIRS = new Set(['node_modules', '.git', '.DS_Store', 'playbook'])
 
 /**
  * 把 "2015年" / "2015-09-18" / "2015.9" / "1957–2021" 这类抽出来，引用时好说出处。

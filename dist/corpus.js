@@ -61,7 +61,7 @@ var inject = ["tools"];
 var TAG = "[masters/corpus]";
 var MAX_FILE_BYTES = 12 * 1024 * 1024;
 var MAX_FILES = 400;
-var SKIP_DIRS = /* @__PURE__ */ new Set(["node_modules", ".git", ".DS_Store"]);
+var SKIP_DIRS = /* @__PURE__ */ new Set(["node_modules", ".git", ".DS_Store", "playbook"]);
 function yearOf(line, fallback) {
   const range = /((?:19|20)\d{2})\s*[-–—~至到]\s*((?:19|20)\d{2})/.exec(line);
   if (range) return `${range[1]}-${range[2]}`;
