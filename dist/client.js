@@ -13,7 +13,7 @@ var __commonJS = (cb, mod) => function __require() {
 var require_manifest = __commonJS({
   "assets/manifest.json"(exports2, module2) {
     module2.exports = {
-      generatedAt: "2026-12-03T15:04:28.069Z",
+      generatedAt: "2026-12-03T15:14:21.121Z",
       workspaceRoot: "Documents/\u5927\u5E08\u5BF9\u8BDD",
       masters: [
         {
@@ -151,11 +151,11 @@ var require_manifest = __commonJS({
         {
           id: "sanhuyi",
           name: "\u6563\u6237\u4E59",
-          title: "\u6811\u8BBA \xB7 \u5206\u7EA2\u518D\u6295\u8D44",
-          oneday: "\u628A\u6BCF\u53EA\u80A1\u7968\u5F53\u6210\u4E00\u68F5\u4F1A\u6301\u7EED\u7ED3\u679C\u7684\u6811\uFF0C\u5154\u5B50\u649E\u4E0A\u6765\u53EA\u662F\u60CA\u559C\u3002",
+          title: "\u62FF\u4F4F \xB7 \u5206\u7EA2\u518D\u6295\u8D44",
+          oneday: "\u4F01\u4E1A\u6709\u5927\u5C0F\u5E74\uFF0C\u6811\u672C\u8EAB\u4E0D\u4F1A\u56E0\u4E3A\u5C0F\u5E74\u5C31\u4E0D\u503C\u94B1\u3002\u62FF\u4F4F\u4E86\uFF0C\u5206\u7EA2\u7684\u94B1\u518D\u4E70\u6210\u80A1\u7968\u3002",
           quote: "\u6295\u8D44\u8BA9\u6211\u72B6\u6001\u7B03\u5B9A\uFF0C\u8868\u60C5\u8F7B\u677E\uFF0C\u4E3E\u6B62\u4ECE\u5BB9\u3002",
           tags: [
-            "\u6811\u8BBA",
+            "\u62FF\u4F4F",
             "\u5206\u7EA2",
             "\u5B9A\u6027",
             "\u80FD\u529B\u5708"
