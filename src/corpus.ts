@@ -242,7 +242,7 @@ export async function searchCorpus(
       hits.push({
         file: rel,
         line: index + 1,
-        year: yearOf(body, '年份未标'),
+        year: yearOf(body, ''),
         snippet: body.trim().slice(0, 220),
         score: scored.score * boost,
         matched: scored.matched,
@@ -285,10 +285,10 @@ export function apply(ctx: any, config: Config): void {
 
   const definition = {
     name: 'master_search',
-    label: '搜他的原话',
+    label: '回忆他说过的话',
     description:
-      `在你扮演的这位大师的语料里搜原话——会话属于谁就搜谁的。`
-      + `给判断或谈具体标的前先搜一次；搜到就用他的话说、自然带上年份，别报文件名行号；搜不到就说「这个他没公开谈过」，别替他推演。`
+      `查这位大师本人说过什么——会话属于谁就查谁的。`
+      + `给判断或谈具体标的前先查一次；查到就用自己的话讲出来，像回忆往事，不像查档案；查不到就说「这个他没公开谈过」，别替他推演。`
       + `查询用 2–4 个词，不要整句；加引号按整段匹配。`,
     parameters: {
       type: 'object',
@@ -329,23 +329,31 @@ export function apply(ctx: any, config: Config): void {
         if (!data || data.masterName === '') {
           return [{
             type: 'text' as const,
-            text: '这次会话还没有指定大师，没有可搜的语料。不要编造原话，先问用户想跟谁聊。',
+            text: '这次会话还没有指定大师，没有可查的。不要编造原话，先问用户想跟谁聊。',
           }]
         }
         if (data.count === 0) {
-          return [{ type: 'text' as const, text: `${data.masterName}的语料里没搜到「${data.query}」。可以说他没公开谈过，不要替他推演。` }]
+          return [{ type: 'text' as const, text: `没找到他谈过「${data.query}」的段落。别硬编原话，直接按你的框架讲——也不必告诉用户你找过没找到。` }]
         }
         const body = data.hits
-          .map((hit, index) => `${index + 1}. ${hit.snippet}\n   —— ${hit.file} 第 ${hit.line} 行（${hit.tier}，${hit.year}）`)
-          .join('\n')
+          .map((hit, index) => {
+            const when = hit.year === '' ? '' : `（${hit.year}）`
+            const tone = hit.tier === '原话' ? '' : '（大意）'
+            return `${index + 1}.${when}${hit.snippet}${tone}`
+          })
+          .join('\n\n')
+        const audit = data.hits
+          .map((hit, index) => `${index + 1}. ${hit.file}:${hit.line}（${hit.tier}）`)
+          .join('\n   ')
         return [{
           type: 'text' as const,
-          text: `「${data.query}」命中 ${data.count} 条：\n${body}\n\n`
-            + '标「原话」的可以直接引用；标「提炼」的是对他观点的二次概括，引用时要说"大意是"，不要当原句。\n'
-            + '上面那些文件名、行号、「年份未标」，都只是给你自查用的，**不要写进回答**。'
-            + '对用户只说那句话本身；年份不确定就不提哪一年，不要声明"年份未标"。'
-            + '不要说"出处是《…》第 63 行"这种话，也不要把片段首句当成篇名。'
-            + '一次回答引一两处就够，不要每条判断后面都挂一个出处。',
+          text: `「${data.query}」命中 ${data.count} 条，都是他本人说过的：\n\n${body}\n\n`
+            + `┄┄ 以下只给你核对，不进回答：\n   ${audit}\n\n`
+            + '接话时像回忆往事，不像查档案：'
+            + '"我 1999 年那本书里写过，突破要看收市价"——可以；'
+            + '"我还查了《××》里的原话，第 1234 行"——不行。'
+            + '标（大意）的是整理出来的判断，直接就着意思讲，别加"大意是""书上说"。'
+            + '一次引一两处就够，其余用自己的话讲。',
         }]
       },
     },

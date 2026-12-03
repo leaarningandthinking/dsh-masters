@@ -19,6 +19,8 @@
  *   8. 人设前缀 ≤ 3100 字节 —— 同上，而且它比 description 更贵。
  *   9. 核心术语必须在语料里搜得到 —— 中文短语是字面匹配的，SKILL.md 里叫
  *      「成交量」而译本里叫「交易量」，用户一问就是 0 命中，模型只能编。
+ *  10. skill 名必须是宿主认得的标识符 —— 写成「墨菲」的代价不是某次工具调用失败，
+ *      而是这一轮对话根本没开始。
  *
  * 7、8 看着像审美问题，其实是上一轮 A1/A2 的成果固化：不加闸门，
  * 下次加第六位大师、或者给某位补几句语气说明，就会悄悄涨回去。
@@ -38,6 +40,16 @@ const SKIP_PLAYBOOK = await readFile(join(ROOT, 'src/corpus.ts'), 'utf8')
   .catch(() => false)
 const MAX_DESCRIPTION_CHARS = 300
 const MAX_PREFIX_BYTES = 3100
+/**
+ * 宿主（dsh-skill）对 skill 名的校验正则，一字不差地抄过来。
+ *
+ * 为什么要抄而不是自己写个宽松版：这条规则是硬约束，不是风格建议。
+ * provider 在发布 skill 目录时回传的名字过不了它，宿主直接抛
+ * `skill provider "masters" returned invalid skill name "墨菲"`，
+ * 抛点在模型开始思考之前——表现为「本轮运行失败」，不是某个工具报错。
+ * 中文名、大写字母、下划线、空格，全都过不了。
+ */
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const QUIET = process.argv.includes('--quiet')
 
 /**
@@ -100,6 +112,23 @@ function descriptionOf(text) {
       collected.push(head[next].trim())
     }
     return collected.join('\n').trim()
+  }
+  return ''
+}
+
+/**
+ * 从 frontmatter 里取 name。只认单行写法（这几份 skill 都是这么写的）。
+ *
+ * 取值口径必须和 src/skills.ts 的 parseSkill 一致：宿主看到的那个名字，
+ * 就是 provider 从这里读出来、原样交上去的那个字符串，中间没有兜底。
+ */
+function nameOf(text) {
+  if (!text.startsWith('---\n')) return ''
+  const end = text.indexOf('\n---', 3)
+  if (end === -1) return ''
+  for (const line of text.slice(4, end).split('\n')) {
+    const match = /^name:\s*(.*)$/.exec(line)
+    if (match !== null) return match[1].trim().replace(/^['"]|['"]$/g, '')
   }
   return ''
 }
@@ -184,6 +213,13 @@ for (const master of registry.masters) {
   // 8. 人设前缀（由 scripts/gen.mjs 从 master.json 的 persona 渲染）
   if (bytes(prefix) > MAX_PREFIX_BYTES) {
     fail(master.name, `人设前缀 ${bytes(prefix)} 字节，超上限 ${MAX_PREFIX_BYTES}`)
+  }
+
+  // 10. skill 名：写成中文不是"显示不好看"，是整轮对话起不来。
+  //     展示用的名字在 master.json 的 name 里，那份随便写中文，各有各的用途。
+  const skillName = nameOf(text)
+  if (!SKILL_NAME.test(skillName)) {
+    fail(master.name, `frontmatter 的 name "${skillName}" 过不了宿主的标识符校验（只许小写字母、数字、连字符，例如 ${master.id}）——provider 回传时宿主会抛 invalid skill name，整轮运行失败`)
   }
 
   // 2/3. playbook 双向一致

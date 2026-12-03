@@ -13,7 +13,7 @@ var __commonJS = (cb, mod) => function __require() {
 var require_manifest = __commonJS({
   "assets/manifest.json"(exports2, module2) {
     module2.exports = {
-      generatedAt: "2026-12-03T15:14:21.121Z",
+      generatedAt: "2026-12-03T15:31:38.663Z",
       workspaceRoot: "Documents/\u5927\u5E08\u5BF9\u8BDD",
       masters: [
         {
