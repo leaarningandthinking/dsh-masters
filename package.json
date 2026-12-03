@@ -1,6 +1,6 @@
 {
   "name": "dsh-masters",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "与大师对话 · 一个 agent preset 承载所有大师：点开卡片就是和他的一场对话，人设常驻、语料可搜、外观随人（装完需 ⌘Q 退出重开客户端，侧栏才会出现）",
   "type": "module",
   "license": "MIT",
@@ -54,10 +54,6 @@
       ],
       "platform": "web"
     }
-  },
-  "engines": {
-    "node": ">=20",
-    "dsh": ">=0.2.0-rc.2 <0.3.0-0"
   },
   "scripts": {
     "gen": "node scripts/gen.mjs",
