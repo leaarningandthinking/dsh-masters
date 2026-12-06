@@ -75,6 +75,20 @@ export function yearOf(line: string, fallback: string): string {
   return single ? single[1] : fallback
 }
 
+/**
+ * 语料按 `## [2010-02-04] 类型｜标题` 分条时，正文那几行本身没有年份。
+ * 命中落在正文里，就得往上找最近的分条标题，否则引用时说不清是哪一年。
+ */
+const HEADING_DATE = /^#{1,4}\s*\[((?:19|20)\d{2})[-年.\/](\d{1,2})[-月.\/](\d{1,2})\]/
+
+function yearAbove(lines: string[], index: number): string {
+  for (let cursor = index; cursor >= 0 && cursor > index - 120; cursor -= 1) {
+    const found = HEADING_DATE.exec(lines[cursor])
+    if (found) return `${found[1]}-${found[2].padStart(2, '0')}-${found[3].padStart(2, '0')}`
+  }
+  return ''
+}
+
 async function collect(dir: string): Promise<string[]> {
   const out: string[] = []
   const stack = [dir]
@@ -242,7 +256,7 @@ export async function searchCorpus(
       hits.push({
         file: rel,
         line: index + 1,
-        year: yearOf(body, ''),
+        year: yearOf(body, '') || yearAbove(lines, index),
         snippet: body.trim().slice(0, 220),
         score: scored.score * boost,
         matched: scored.matched,

@@ -18,7 +18,7 @@
         id: master
         # 下拉里的一行。不带任何大师名字——它承载的是"和某位大师对话"这个模式本身。
         name: "大师"
-        description: "和一位投资大师对话：巴菲特、超级鹿鼎公、芒格、墨菲、散户乙"
+        description: "和 6 位大师聊：一人一套看生意、也看自己的方式，挑一位开始。"
         order: 199
         plugins:
           - id: persona-dynamic

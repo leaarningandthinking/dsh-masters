@@ -268,7 +268,7 @@ const patch = `# ${PKG.name} 组合包配置层 —— 由 scripts/gen.mjs 生�
         id: master
         # 下拉里的一行。不带任何大师名字——它承载的是"和某位大师对话"这个模式本身。
         name: "大师"
-        description: ${JSON.stringify(`和一位投资大师对话：${masters.map(item => item.name).join('、')}`)}
+        description: ${JSON.stringify(`和 ${masters.length} 位大师聊：一人一套看生意、也看自己的方式，挑一位开始。`)}
         order: 199
         plugins:
 ${presetPlugins}
